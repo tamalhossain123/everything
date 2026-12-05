@@ -1076,6 +1076,11 @@ export function createTimeline(ctx) {
     for (const st of starts.values()) minStart = Math.min(minStart, st);
     let moved = false;
     let target = { start: origStart, trackId: track.id };
+    // Set when the drag points at a track of another kind: the drop then
+    // restacks this clip's whole track there instead of moving the clip
+    // (a text clip cannot live on a video track, but its track can sit
+    // between two video tracks, which is what the drag is asking for).
+    let reorderAt = null;
     const move = (ev) => {
       drag.last = ev;
       const p = contentPoint(ev);
@@ -1104,6 +1109,7 @@ export function createTimeline(ctx) {
       showSnap(snapAt);
       const dt = start - origStart;
       let dy = 0;
+      reorderAt = null;
       insertLine.hidden = true;
       const dropT = moving.length === 1 ? dropTarget(kind, p.y) : null;
       if (dropT?.row) {
@@ -1124,6 +1130,19 @@ export function createTimeline(ctx) {
         Object.assign(insertLine.style, { transform: `translateX(${timeToX(start)}px)`, top: `${dropT.y}px`, height: '3px', width: `${(clip.duration / US) * pps}px` });
       } else {
         target = { start, trackId: track.id };
+        reorderAt = null;
+        const row = moving.length === 1 ? rowAt(p.y) : null;
+        if (row && row.track !== track && !track.main && row.track.kind !== kind && (kind === 'audio') === (row.track.kind === 'audio')) {
+          const below = p.y >= row.y + row.h / 2 && !row.track.main;
+          const srcIdx = store.project.tracks.indexOf(track);
+          const fin = row.index + (below ? 1 : 0) - (srcIdx < row.index ? 1 : 0);
+          if (fin !== srcIdx) {
+            reorderAt = fin;
+            dy = (below ? row.y + row.h : row.y - startRow.h) - startRow.y;
+            insertLine.hidden = false;
+            Object.assign(insertLine.style, { transform: `translateX(${timeToX(start)}px)`, top: `${below ? row.y + row.h + TRACK_GAP / 2 : row.y - TRACK_GAP / 2}px`, height: '3px', width: `${(clip.duration / US) * pps}px` });
+          }
+        }
       }
       for (const n of nodes) {
         const st = starts.get(n.dataset.id);
@@ -1141,7 +1160,9 @@ export function createTimeline(ctx) {
       stopAutoScroll();
       nodes.forEach((n) => n.classList.remove('dragging'));
       if (!moved) return;
-      const ok = store.update(moving.length > 1 ? 'Move clips' : 'Move clip', (proj) => T.moveClip(proj, id, target, { ...store.opts, with: moving }));
+      const ok = reorderAt !== null
+        ? store.update('Move track', (proj) => T.moveTrackTo(proj, track.id, reorderAt))
+        : store.update(moving.length > 1 ? 'Move clips' : 'Move clip', (proj) => T.moveClip(proj, id, target, { ...store.opts, with: moving }));
       if (!ok) render(true);
     };
     tracksEl.addEventListener('pointermove', move);
