@@ -10,8 +10,14 @@ import wasmUrl from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import modelUrl from './models/person-segmenter.tflite?url';
 import { lazyModel } from './lazy-model.js';
 
-/** Side of the square image the model looks at. */
-export const SEG_SIZE = 256;
+/**
+ * Longest side of the image the model looks at. The frame is fed at its
+ * own aspect (model/cutout.js matteDimensions), not stretched to a
+ * square, and at 512 the matte keeps roughly four times the edge detail
+ * of the old 256 square, which is what makes cutout edges look smooth
+ * instead of blocky on HD frames.
+ */
+export const SEG_SIZE = 512;
 
 const model = lazyModel(async () => {
   const { ImageSegmenter } = await import('@mediapipe/tasks-vision');
@@ -29,8 +35,8 @@ export const segmenterError = () => model.error();
 export const ready = (opts) => model.ready(opts);
 
 /**
- * Person confidence (0..255 per pixel, SEG_SIZE x SEG_SIZE, rows top to
- * bottom) for an upright image of that size, or null while not ready.
+ * Person confidence (0..255 per pixel, at the image's own size, rows top
+ * to bottom) for an upright image, or null while not ready.
  */
 export function segment(image) {
   const segmenter = model.instance;

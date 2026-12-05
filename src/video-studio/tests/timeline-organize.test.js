@@ -225,6 +225,33 @@ describe('track management', () => {
     expect(deleteTrack(p, mainTrack(p).id)).toBe(false);
   });
 
+  it('moves a text track between two video tracks, but never past the base or into audio', () => {
+    const p = fixture();
+    onMain(p, clip('video', 0, 4));
+    const overlay = clip('video', 0, 4);
+    addClip(p, overlay, FREE);
+    const text = clip('text', 0, 4);
+    addClip(p, text, FREE);
+    const a = clip('audio', 0, 2);
+    addClip(p, a, FREE);
+    const kinds = () => p.tracks.map((t) => (t.main ? 'main' : t.kind));
+    // Stack starts as text above the overlay video above the base.
+    expect(kinds()).toEqual(['text', 'video', 'main', 'audio']);
+    const textTrack = p.tracks.find((t) => t.kind === 'text');
+    // One step down puts the text between the two video layers.
+    expect(moveTrack(p, textTrack.id, 1)).toBe(true);
+    expect(kinds()).toEqual(['video', 'text', 'main', 'audio']);
+    // The base track is a wall: the text cannot go below it.
+    expect(moveTrack(p, textTrack.id, 1)).toBe(false);
+    expect(kinds()).toEqual(['video', 'text', 'main', 'audio']);
+    // And it comes back up again.
+    expect(moveTrack(p, textTrack.id, -1)).toBe(true);
+    expect(kinds()).toEqual(['text', 'video', 'main', 'audio']);
+    // Audio tracks reorder only among themselves.
+    const audioTrack = p.tracks.find((t) => t.kind === 'audio');
+    expect(moveTrack(p, audioTrack.id, -1)).toBe(false);
+  });
+
   it('inserts a track next to another, never a video track below the base', () => {
     const p = fixture();
     const main = mainTrack(p);

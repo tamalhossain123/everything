@@ -330,8 +330,12 @@ export function createTimeline(ctx) {
     const av = track.kind === 'audio' || track.kind === 'video';
     const tracks = store.project.tracks;
     const i = tracks.indexOf(track);
-    const canUp = !track.main && tracks[i - 1]?.kind === track.kind && !tracks[i - 1]?.main;
-    const canDown = !track.main && tracks[i + 1]?.kind === track.kind && !tracks[i + 1]?.main;
+    // Mirrors model moveTrack: visual tracks may cross other visual
+    // kinds (e.g. text between two video tracks); the base track is a
+    // wall, and audio never crosses a visual track.
+    const canCross = (other) => Boolean(other) && !other.main && (track.kind === 'audio') === (other.kind === 'audio');
+    const canUp = !track.main && canCross(tracks[i - 1]);
+    const canDown = !track.main && canCross(tracks[i + 1]);
     showMenu(anchor, [
       { label: 'Rename track...', icon: 'pencil', onSelect: () => actions.renameTrack(track.id) },
       { label: 'Select all clips on track', icon: 'select', disabled: !track.clips.length, onSelect: () => actions.selectTrackClips(track.id) },
