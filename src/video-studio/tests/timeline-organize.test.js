@@ -3,7 +3,7 @@ import {
   addClip, mainTrack, findClip, pasteClips, duplicateClip, splitClip,
   setDisabled, groupClips, ungroupClips, groupMembers, expandGroups, regroup, setClipLabel,
   clipsOnSide, clipsFrom, setRangeIn, setRangeOut, clearRange, rangeFromClips,
-  updateMarker, adjacentMarker, renameTrack, deleteTrack, moveTrack, toggleSolo, setTrackSize, insertTrackNear,
+  updateMarker, adjacentMarker, renameTrack, deleteTrack, moveTrack, moveTrackTo, toggleSolo, setTrackSize, insertTrackNear,
   moveKeyTime, setKeyEaseAt, removeKeysAt, keyEaseAt,
 } from '../src/model/timeline.js';
 import { normalizeProject } from '../src/model/project.js';
@@ -250,6 +250,28 @@ describe('track management', () => {
     // Audio tracks reorder only among themselves.
     const audioTrack = p.tracks.find((t) => t.kind === 'audio');
     expect(moveTrack(p, audioTrack.id, -1)).toBe(false);
+  });
+
+  it('moveTrackTo restacks a track at an index, keeping the base and audio walls', () => {
+    const p = fixture();
+    onMain(p, clip('video', 0, 4));
+    addClip(p, clip('video', 0, 4), FREE);
+    addClip(p, clip('text', 0, 4), FREE);
+    addClip(p, clip('audio', 0, 2), FREE);
+    const kinds = () => p.tracks.map((t) => (t.main ? 'main' : t.kind));
+    expect(kinds()).toEqual(['text', 'video', 'main', 'audio']);
+    const textTrack = p.tracks.find((t) => t.kind === 'text');
+    // The drag-a-text-clip-onto-the-video-track case: land between the videos.
+    expect(moveTrackTo(p, textTrack.id, 1)).toBe(true);
+    expect(kinds()).toEqual(['video', 'text', 'main', 'audio']);
+    // Asking for a spot below the base clamps to just above it: no change.
+    expect(moveTrackTo(p, textTrack.id, 3)).toBe(false);
+    expect(kinds()).toEqual(['video', 'text', 'main', 'audio']);
+    // Audio cannot be restacked above the base.
+    const audioTrack = p.tracks.find((t) => t.kind === 'audio');
+    expect(moveTrackTo(p, audioTrack.id, 0)).toBe(false);
+    // The base itself never moves.
+    expect(moveTrackTo(p, mainTrack(p).id, 0)).toBe(false);
   });
 
   it('inserts a track next to another, never a video track below the base', () => {

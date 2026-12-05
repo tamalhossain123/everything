@@ -69,6 +69,28 @@ describe('timeline drags', () => {
     tl.dispose();
   });
 
+  it('dragging a text clip onto the video track restacks its track between the video tracks', () => {
+    const p = fixture();
+    onMain(p, clip('video', 0, 4));
+    T.addClip(p, clip('video', 0, 4), { ripple: false });
+    const title = clip('text', 0, 2);
+    T.addClip(p, title, { ripple: false });
+    const { store, tl, tracks, node, pointer } = mountTimeline(p);
+    store.setToggle('snap', false);
+    const kinds = () => store.project.tracks.map((t) => (t.main ? 'main' : t.kind));
+    expect(kinds()).toEqual(['text', 'video', 'main']);
+    // Rows: text 28..58, video 62..114, base 118..182 (GAP_TOP + heights).
+    pointer(node(title.id), 'pointerdown', 26, 40);
+    pointer(tracks, 'pointermove', 26, 100); // over the lower half of the video row
+    pointer(tracks, 'pointerup', 26, 100);
+    expect(kinds()).toEqual(['video', 'text', 'main']);
+    // The clip itself stayed on its own track, at its own time.
+    const found = T.findClip(store.project, title.id);
+    expect(found.track.kind).toBe('text');
+    expect(found.clip.start).toBe(0);
+    tl.dispose();
+  });
+
   it('leaves a pressed clip alone while playback scrolls the view before a drag starts', () => {
     const p = fixture();
     onMain(p, clip('video', 0, 2), clip('video', 2, 2));

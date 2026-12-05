@@ -1229,6 +1229,28 @@ export function moveTrack(project, id, dir) {
   return true;
 }
 
+/**
+ * Move a track to a final index in project.tracks (used when a clip is
+ * dragged onto a track of another kind: the drag restacks the clip's
+ * whole track, which is what layer dragging means in other editors).
+ * The same walls as moveTrack apply: the base track never moves, a
+ * visual track never goes below the base, and audio tracks stay below
+ * the base among themselves. Returns false when nothing changes.
+ */
+export function moveTrackTo(project, id, toIndex) {
+  const tracks = project.tracks;
+  const i = tracks.findIndex((t) => t.id === id);
+  if (i < 0 || tracks[i].main || !Number.isFinite(toIndex)) return false;
+  const [track] = tracks.splice(i, 1);
+  const mainAt = tracks.findIndex((t) => t.main);
+  let at = Math.round(toIndex);
+  if (track.kind === 'audio') at = Math.max(at, mainAt + 1);
+  else if (mainAt >= 0) at = Math.min(at, mainAt);
+  at = Math.max(0, Math.min(at, tracks.length));
+  tracks.splice(at, 0, track);
+  return at !== i;
+}
+
 /** Toggle solo; when any track is soloed only soloed tracks are heard. */
 export function toggleSolo(project, id) {
   const t = findTrack(project, id);
