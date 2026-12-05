@@ -1207,8 +1207,15 @@ export function deleteTrack(project, id) {
 }
 
 /**
- * Move a track one step up (dir -1) or down (dir 1) past a neighbor of the
- * same kind. Overlay video tracks stay above the base track.
+ * Move a track one step up (dir -1) or down (dir 1).
+ *
+ * Visual tracks (video, text, effect, filter, adjust) may cross each
+ * other freely, so a text track can sit between two video tracks: the
+ * classic "text behind the person" stack is an overlay video track, then
+ * the text track, then the base track. Two limits stay: the base (main)
+ * track never moves and nothing crosses it (a layer below the base would
+ * be hidden by it anyway), and audio tracks only reorder among
+ * themselves, since they are not drawn.
  */
 export function moveTrack(project, id, dir) {
   const tracks = project.tracks;
@@ -1216,7 +1223,8 @@ export function moveTrack(project, id, dir) {
   if (i < 0 || tracks[i].main) return false;
   const j = i + dir;
   const other = tracks[j];
-  if (!other || other.main || other.kind !== tracks[i].kind) return false;
+  if (!other || other.main) return false;
+  if ((tracks[i].kind === 'audio') !== (other.kind === 'audio')) return false;
   [tracks[i], tracks[j]] = [tracks[j], tracks[i]];
   return true;
 }

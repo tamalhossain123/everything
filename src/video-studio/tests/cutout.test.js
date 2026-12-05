@@ -26,7 +26,7 @@ vi.mock('../src/media/segmenter.js', () => {
   };
 });
 
-import { CUTOUT_DEFAULT, normalizeCutout, normalizeStrokes, strokeOverride, applyOverride, matteWindow, steadyMatte } from '../src/model/cutout.js';
+import { CUTOUT_DEFAULT, normalizeCutout, normalizeStrokes, strokeOverride, applyOverride, matteWindow, steadyMatte, softenMatte, matteDimensions } from '../src/model/cutout.js';
 import { normalizeClip, makeClip, createProject } from '../src/model/project.js';
 import { captureAttributes, applyAttributes, attributeGroupsFor } from '../src/ui/organize-actions.js';
 import { usesCutout } from '../src/engine/cutout.js';
@@ -66,6 +66,31 @@ describe('cutout model', () => {
       expect(b).toBeLessThanOrEqual(1);
       expect(b).toBeGreaterThan(a);
     }
+  });
+
+  it('sizes the segmentation input to the frame aspect, capped at the longest side', () => {
+    expect(matteDimensions(1920, 1080, 512)).toEqual({ w: 512, h: 288 });
+    expect(matteDimensions(1080, 1920, 512)).toEqual({ w: 288, h: 512 });
+    expect(matteDimensions(320, 240, 512)).toEqual({ w: 320, h: 240 });
+    expect(matteDimensions(0, 0, 512)).toEqual({ w: 512, h: 512 });
+  });
+
+  it('softens a blocky matte without moving its edge or mutating the input', () => {
+    // A hard vertical step: left half background, right half person.
+    const w = 4;
+    const h = 3;
+    const data = new Uint8ClampedArray(w * h);
+    for (let y = 0; y < h; y++) { data[y * w + 2] = 255; data[y * w + 3] = 255; }
+    const out = softenMatte(data, w, h);
+    expect(out).not.toBe(data);
+    expect(data[2]).toBe(255);
+    // The two columns at the step become partial, the far columns stay put.
+    expect(out[1]).toBeGreaterThan(0);
+    expect(out[1]).toBeLessThan(128);
+    expect(out[2]).toBeGreaterThan(128);
+    expect(out[2]).toBeLessThan(255);
+    expect(out[0]).toBe(0);
+    expect(out[3]).toBe(255);
   });
 
   it('steadies small flicker but lets real motion through', () => {

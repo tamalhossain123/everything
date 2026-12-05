@@ -11,7 +11,55 @@
  *    brush diameter as a fraction of the frame height. Keep strokes add to
  *    the person, the others remove; later strokes win where they overlap.
  */
-export const CUTOUT_DEFAULT = Object.freeze({ feather: 25, shrink: 0, smooth: 40 });
+export const CUTOUT_DEFAULT = Object.freeze({ feather: 35, shrink: 0, smooth: 40 });
+
+/**
+ * Size at which a source frame is segmented: the longest side is `max`,
+ * the other side follows the source aspect. Feeding the model a square
+ * stretched copy of a wide or tall frame throws away edge detail exactly
+ * where the cutout needs it (hair, shoulders), so the matte is made at
+ * the frame's own shape instead.
+ */
+export function matteDimensions(width, height, max = 512) {
+  const w = Number(width) || 0;
+  const h = Number(height) || 0;
+  if (w <= 0 || h <= 0) return { w: max, h: max };
+  const scale = Math.min(1, max / Math.max(w, h));
+  return {
+    w: Math.max(16, Math.round(w * scale)),
+    h: Math.max(16, Math.round(h * scale)),
+  };
+}
+
+/**
+ * One softening pass over a matte (0..255, w x h): each value is blended
+ * halfway toward the average of its 3x3 neighbourhood. The model's matte
+ * arrives in coarse blocks; this removes the stair-stepping on edges
+ * before the shader's edge refinement runs, without moving the edge.
+ * Returns a new array; the input is left alone.
+ */
+export function softenMatte(data, w, h) {
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w) continue;
+          sum += data[yy * w + xx];
+          n++;
+        }
+      }
+      const i = y * w + x;
+      out[i] = Math.round((data[i] + sum / n) / 2);
+    }
+  }
+  return out;
+}
 
 const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 

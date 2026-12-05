@@ -7,7 +7,7 @@
  * face and hair tools have their own models (engine/face-render.js).
  */
 import { SEG_SIZE, segment, ready, segmenterState, onSegmenterChange } from '../media/segmenter.js';
-import { matteWindow, steadyMatte, strokeOverride, applyOverride, CUTOUT_DEFAULT } from '../model/cutout.js';
+import { matteWindow, steadyMatte, softenMatte, matteDimensions, strokeOverride, applyOverride, CUTOUT_DEFAULT } from '../model/cutout.js';
 import { retouchAmounts } from '../model/retouch.js';
 import { clipUsesBodyEffect } from '../model/body-effects.js';
 import { allClipsDeep } from '../model/compound.js';
@@ -58,10 +58,12 @@ export class MatteCache {
     this.inputCtx = null;
   }
 
-  _input() {
+  _input(w, h) {
     if (!this.input) {
-      this.input = makeCanvas(SEG_SIZE, SEG_SIZE);
+      this.input = makeCanvas(w, h);
       this.inputCtx = this.input.getContext('2d', { willReadFrequently: true });
+    } else if (this.input.width !== w || this.input.height !== h) {
+      Object.assign(this.input, { width: w, height: h });
     }
     return this.inputCtx;
   }
@@ -83,11 +85,14 @@ export class MatteCache {
       if (e.strokes !== strokes) this._compose(e, strokes, info);
       return e;
     }
-    const m = this._segment(src);
+    const m = this._segment(src, info);
     if (!m) return e || null;
     // Steady only between neighbouring frames of the same clip.
-    const near = e && Math.abs(e.sec - sec) < 0.2 && e.raw.length === m.data.length;
-    const raw = steadyMatte(m.data, near ? e.raw : null, layer.cutout?.smooth ?? CUTOUT_DEFAULT.smooth);
+    const near = e && Math.abs(e.sec - sec) < 0.2 && e.raw.length === m.data.length && e.w === m.width && e.h === m.height;
+    const steadied = steadyMatte(m.data, near ? e.raw : null, layer.cutout?.smooth ?? CUTOUT_DEFAULT.smooth);
+    // One softening pass, so the coarse model blocks do not reach the
+    // shader as a stair-stepped edge (the visible "rough cut" look).
+    const raw = softenMatte(steadied, m.width, m.height);
     if (!e) {
       e = { canvas: makeCanvas(m.width, m.height), version: 0, img: null, ov: null, ovFor: null };
       this.entries.set(layer.clip.id, e);
@@ -97,9 +102,15 @@ export class MatteCache {
     return e;
   }
 
-  /** Run the model on a frame; null when it cannot. */
-  _segment(src) {
-    if (!drawUpright(this._input(), src, SEG_SIZE, SEG_SIZE)) return null;
+  /**
+   * Run the model on a frame; null when it cannot. The frame goes to the
+   * model at its own aspect (longest side SEG_SIZE), never stretched to
+   * a square: stretching threw away edge detail on wide and tall frames
+   * and left blocky, haloed cutout edges.
+   */
+  _segment(src, info) {
+    const { w, h } = matteDimensions(info?.width || src?.videoWidth || src?.naturalWidth || src?.width, info?.height || src?.videoHeight || src?.naturalHeight || src?.height, SEG_SIZE);
+    if (!drawUpright(this._input(w, h), src, w, h)) return null;
     try {
       return segment(this.input);
     } catch (err) {
