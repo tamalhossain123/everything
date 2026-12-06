@@ -1161,4 +1161,774 @@ void main() {
   }
   outColor = acc / 16.0;
 }`,
+  // ---- Third wave: zoom, spin and distort combinations -------------------
+  'zoom-in-out': `void main() {
+  float p = u_progress;
+  vec2 c = v_uv - 0.5;
+  float zA = 1.0 + easeOut(min(p * 2.0, 1.0)) * 1.6;
+  float zB = 1.0 + (1.0 - easeOut(max(p * 2.0 - 1.0, 0.0))) * 1.6;
+  vec4 a = A(c / zA + 0.5);
+  vec4 b = B(c / zB + 0.5);
+  outColor = mix(a, b, smoothstep(0.42, 0.58, p));
+}`,
+  'zoom-bounce': `void main() {
+  float p = u_progress;
+  float e = backInOut(p);
+  vec2 c = v_uv - 0.5;
+  float zA = 1.0 + max(e, 0.0) * 0.9;
+  float zB = 1.0 + max(1.0 - e, 0.0) * 0.9;
+  vec4 a = A(c / zA + 0.5);
+  vec4 b = B(c / zB + 0.5);
+  outColor = mix(a, b, smoothstep(0.35, 0.65, p));
+}`,
+  'zoom-bounce-out': `void main() {
+  float p = u_progress;
+  float e = backInOut(p);
+  vec2 c = v_uv - 0.5;
+  float zA = 1.0 + max(e, 0.0) * 1.1;
+  float zB = 1.0 + max(1.0 - e, 0.0) * 1.1;
+  vec4 a = A(c * zA + 0.5);
+  vec4 b = B(c * zB + 0.5);
+  outColor = mix(a, b, smoothstep(0.35, 0.65, p));
+}`,
+  'zoom-steps': `void main() {
+  float p = u_progress;
+  float steps = 5.0;
+  float k = floor(p * steps) / steps;
+  float local = fract(p * steps);
+  float z = 1.0 + easeOut(k) * 1.8;
+  vec2 c = v_uv - 0.5;
+  vec4 a = A(c / z + 0.5);
+  float settle = easeOut(clamp((p - 0.8) / 0.2, 0.0, 1.0));
+  float zB = 1.0 + (1.0 - settle) * 1.8;
+  vec4 b = B(c / zB + 0.5);
+  float pulse = pow(1.0 - local, 6.0) * step(0.001, p) * (1.0 - step(0.999, p));
+  vec4 col = p < 0.8 ? a : b;
+  outColor = vec4(col.rgb + pulse * 0.12 * col.a, col.a);
+}`,
+  'zoom-warp': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  vec2 c = v_uv - 0.5;
+  vec2 w = vec2(sin(v_uv.y * 20.0 + p * 10.0), cos(v_uv.x * 15.0 + p * 8.0)) * 0.03 * s;
+  float e = ease(p);
+  vec4 a = A(c / (1.0 + e * 0.9) + 0.5 + w);
+  vec4 b = B(c / (1.0 + (1.0 - e) * 0.9) + 0.5 + w);
+  outColor = mix(a, b, smoothstep(0.35, 0.65, p));
+}`,
+  'zoom-burn': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  vec2 c = v_uv - 0.5;
+  float d = length(c * vec2(aspect(), 1.0));
+  float front = ease(p) * 2.2 - 0.35 - fbm(v_uv * vec2(aspect(), 1.0) * 3.0) * 0.35;
+  vec4 a = A(c / (1.0 + ease(p) * 0.7) + 0.5);
+  vec4 b = B(v_uv);
+  vec4 col = mix(a, b, smoothstep(d - 0.06, d + 0.06, front));
+  float glow = exp(-abs(d - front) * 18.0) * s;
+  vec3 hot = mix(vec3(1.0, 0.35, 0.05), vec3(1.0, 0.9, 0.6), glow);
+  outColor = vec4(col.rgb + hot * glow * 1.3 * s, col.a);
+}`,
+  'slide-zoom': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float z = 1.0 + 0.18 * s;
+  vec2 ca = (v_uv - 0.5) / z + 0.5 + vec2(p, 0.0);
+  vec2 cb = (v_uv - 0.5) / z + 0.5 + vec2(p - 1.0, 0.0);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    float o = (float(i) / 7.0 - 0.5) * 0.06 * s;
+    acc += (v_uv.x + p < 1.0) ? Ac(ca + vec2(o, 0.0)) : Bc(cb + vec2(o, 0.0));
+  }
+  outColor = acc / 8.0;
+}`,
+  'spin-up': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  vec2 asp = vec2(aspect(), 1.0);
+  vec2 q = (v_uv - 0.5) * asp;
+  float z = 1.0 + 0.5 * s;
+  vec2 qa = rot(-p * PI * 0.6) * q * z / asp + 0.5 - vec2(0.0, p * 0.35);
+  vec2 qb = rot((1.0 - p) * PI * 0.6) * q * z / asp + 0.5 + vec2(0.0, (1.0 - p) * 0.35);
+  outColor = mix(A(qa), B(qb), smoothstep(0.35, 0.65, u_progress));
+}`,
+  'spin-down': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  vec2 asp = vec2(aspect(), 1.0);
+  vec2 q = (v_uv - 0.5) * asp;
+  float z = 1.0 + 0.5 * s;
+  vec2 qa = rot(p * PI * 0.6) * q * z / asp + 0.5 + vec2(0.0, p * 0.35);
+  vec2 qb = rot(-(1.0 - p) * PI * 0.6) * q * z / asp + 0.5 - vec2(0.0, (1.0 - p) * 0.35);
+  outColor = mix(A(qa), B(qb), smoothstep(0.35, 0.65, u_progress));
+}`,
+  'spin-3d': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float th = p * PI;
+  vec2 sp = rot(s * 0.4) * (v_uv - 0.5) * (1.0 + 0.3 * s);
+  float D = 2.5;
+  vec3 o = vec3(0.0, 0.0, -D); vec3 d = vec3(sp, D);
+  vec3 n = vec3(-sin(th), 0.0, -cos(th)); vec3 t = vec3(cos(th), 0.0, -sin(th));
+  float dn = dot(d, n);
+  if (abs(dn) < 1e-5) { outColor = vec4(0.0); return; }
+  vec3 h = o + d * (dot(-o, n) / dn);
+  vec2 uv = vec2(dot(h, t) + 0.5, h.y + 0.5);
+  if (!inside(uv)) { outColor = vec4(0.0); return; }
+  float cs = abs(dot(normalize(d), n));
+  float cs0 = abs(normalize(d).z);
+  float shade = clamp(cs / max(cs0, 1e-4), 0.35, 1.0);
+  vec4 c = dn < 0.0 ? A(uv) : B(vec2(1.0 - uv.x, uv.y));
+  outColor = vec4(c.rgb * shade, c.a);
+}`,
+  'twist-burn': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  vec2 asp = vec2(aspect(), 1.0);
+  vec2 q = (v_uv - 0.5) * asp;
+  float r = length(q);
+  float ang = s * s * 6.0 * (1.0 - smoothstep(0.0, 0.95, r));
+  vec4 a = A(rot(ang) * q / asp + 0.5);
+  vec4 b = B(rot(-ang) * q / asp + 0.5);
+  float front = ease(p) * 2.0 - 0.4 - fbm(v_uv * asp * 3.0) * 0.3;
+  vec4 c = mix(a, b, smoothstep(r - 0.05, r + 0.05, front));
+  float glow = exp(-abs(r - front) * 16.0) * s;
+  vec3 hot = mix(vec3(1.0, 0.4, 0.06), vec3(1.0, 0.92, 0.65), glow);
+  outColor = vec4(c.rgb + hot * glow * 1.2 * s, c.a);
+}`,
+  'distort-left': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float rip = sin(v_uv.y * 24.0 + u_progress * 6.0) * 0.02 * s;
+  vec2 uv = v_uv + vec2(p + rip, 0.0);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec2 q = uv + vec2((float(i) / 7.0 - 0.5) * 0.08 * s, 0.0);
+    acc += q.x < 1.0 ? Ac(q) : Bc(q - vec2(1.0, 0.0));
+  }
+  outColor = acc / 8.0;
+}`,
+  'distort-right': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float rip = sin(v_uv.y * 24.0 + u_progress * 6.0) * 0.02 * s;
+  vec2 uv = v_uv - vec2(p + rip, 0.0);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec2 q = uv + vec2((float(i) / 7.0 - 0.5) * 0.08 * s, 0.0);
+    acc += q.x >= 0.0 ? Ac(q) : Bc(q + vec2(1.0, 0.0));
+  }
+  outColor = acc / 8.0;
+}`,
+  'distort-up': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float rip = sin(v_uv.x * 24.0 + u_progress * 6.0) * 0.02 * s;
+  vec2 uv = v_uv - vec2(rip, p);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec2 q = uv + vec2(0.0, (float(i) / 7.0 - 0.5) * 0.08 * s);
+    acc += q.y >= 0.0 ? Ac(q) : Bc(q + vec2(0.0, 1.0));
+  }
+  outColor = acc / 8.0;
+}`,
+  'distort-down': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float rip = sin(v_uv.x * 24.0 + u_progress * 6.0) * 0.02 * s;
+  vec2 uv = v_uv + vec2(rip, p);
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec2 q = uv + vec2(0.0, (float(i) / 7.0 - 0.5) * 0.08 * s);
+    acc += q.y < 1.0 ? Ac(q) : Bc(q - vec2(0.0, 1.0));
+  }
+  outColor = acc / 8.0;
+}`,
+  'triangle-distort': `float sdTri(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+  vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+  vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+  vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+  vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+  vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+  float sg = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 dd = min(min(vec2(dot(pq0, pq0), sg * (v0.x * e0.y - v0.y * e0.x)),
+                    vec2(dot(pq1, pq1), sg * (v1.x * e1.y - v1.y * e1.x))),
+                    vec2(dot(pq2, pq2), sg * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(dd.x) * sign(dd.y);
+}
+void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  vec2 q = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float k = 0.02 + p * 3.98;
+  float d = sdTri(q, vec2(0.0, 0.55) * k, vec2(-0.62, -0.45) * k, vec2(0.62, -0.45) * k);
+  float m = (1.0 - smoothstep(-0.03, 0.03, d)) * smoothstep(0.0, 0.06, u_progress);
+  vec2 w = vec2(sin(v_uv.y * 26.0 + u_progress * 9.0), cos(v_uv.x * 20.0)) * 0.02 * s;
+  outColor = mix(A(v_uv), B(v_uv + w), m);
+}`,
+  fracture: `void main() {
+  float p = ease(u_progress);
+  float rows = 7.0;
+  float row = floor(v_uv.y * rows);
+  float h = hash11(row * 1.7 + 0.31);
+  float off = p * (0.25 + h * 0.9);
+  vec2 uv = v_uv + vec2(off, 0.0);
+  vec4 a = Ac(uv);
+  float m = smoothstep(h * 0.45, h * 0.45 + 0.3, p);
+  outColor = mix(a, B(v_uv), m);
+}`,
+  'static-burst': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  float t = floor(p * 24.0);
+  float n = hash12(floor(v_uv * vec2(320.0, 180.0)) + t * 7.31);
+  vec4 a = A(v_uv); vec4 b = B(v_uv);
+  vec4 c = mix(a, b, smoothstep(n * 0.75, n * 0.75 + 0.25, p));
+  float stat = s * step(0.75, n) * 0.85;
+  outColor = vec4(mix(c.rgb, vec3(n) * c.a, stat), c.a);
+}`,
+  'retro-interference': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  float t = floor(p * 20.0);
+  vec2 uv = vec2(v_uv.x + (hash11(floor(v_uv.y * 40.0) + t * 1.93) - 0.5) * 0.03 * s,
+                 fract(v_uv.y + p * 0.35 * s));
+  vec4 c = mix(A(uv), B(uv), smoothstep(0.3, 0.7, p));
+  float bandY = fract(v_uv.y + p * 1.5);
+  float band = smoothstep(0.0, 0.08, bandY) * smoothstep(0.16, 0.08, bandY);
+  float n = hash12(floor(v_uv * vec2(240.0, 135.0)) + t * 3.71);
+  vec3 mono = vec3(luma(c.a > 0.0 ? c.rgb / c.a : c.rgb)) * c.a;
+  c.rgb = mix(c.rgb, mono, s * 0.35);
+  c.rgb += (band * 0.25 + (n - 0.5) * 0.18) * s * c.a;
+  outColor = vec4(max(c.rgb, vec3(0.0)), c.a);
+}`,
+  // ---- Third wave: the split family --------------------------------------
+  'split-left': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float half = step(0.5, v_uv.y);
+  float off = p * (1.05 + half * 0.25);
+  vec2 uv = v_uv + vec2(off, 0.0);
+  if (uv.x > 1.0) {
+    vec4 b = B(v_uv);
+    outColor = vec4(b.rgb * (1.0 - 0.3 * exp(-(uv.x - 1.0) * 28.0) * s), b.a);
+    return;
+  }
+  outColor = A(uv);
+}`,
+  'split-right': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float half = step(0.5, v_uv.y);
+  float off = p * (1.05 + half * 0.25);
+  vec2 uv = v_uv - vec2(off, 0.0);
+  if (uv.x < 0.0) {
+    vec4 b = B(v_uv);
+    outColor = vec4(b.rgb * (1.0 - 0.3 * exp(-(-uv.x) * 28.0) * s), b.a);
+    return;
+  }
+  outColor = A(uv);
+}`,
+  'split-up': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float side = step(0.5, v_uv.x);
+  float off = p * (1.05 + side * 0.25);
+  vec2 uv = v_uv - vec2(0.0, off);
+  if (uv.y < 0.0) {
+    vec4 b = B(v_uv);
+    outColor = vec4(b.rgb * (1.0 - 0.3 * exp(-(-uv.y) * 28.0) * s), b.a);
+    return;
+  }
+  outColor = A(uv);
+}`,
+  'split-down': `void main() {
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float side = step(0.5, v_uv.x);
+  float off = p * (1.05 + side * 0.25);
+  vec2 uv = v_uv + vec2(0.0, off);
+  if (uv.y > 1.0) {
+    vec4 b = B(v_uv);
+    outColor = vec4(b.rgb * (1.0 - 0.3 * exp(-(uv.y - 1.0) * 28.0) * s), b.a);
+    return;
+  }
+  outColor = A(uv);
+}`,
+  'split-center': `void main() {
+  float p = ease(u_progress);
+  float top = step(0.5, v_uv.y);
+  float dir = top > 0.5 ? 1.0 : -1.0;
+  vec2 uv = vec2(v_uv.x, v_uv.y - dir * p * 0.6);
+  bool gone = top > 0.5 ? uv.y < 0.5 : uv.y > 0.5;
+  outColor = gone ? B(v_uv) : A(uv);
+}`,
+  'split-two-way': `void main() {
+  float p = ease(u_progress);
+  float side = step(0.5, v_uv.x);
+  float dir = side > 0.5 ? 1.0 : -1.0;
+  vec2 uv = vec2(v_uv.x, v_uv.y + dir * p * 1.1);
+  bool gone = uv.y < 0.0 || uv.y > 1.0;
+  outColor = gone ? B(v_uv) : A(uv);
+}`,
+  'split-trio': `void main() {
+  float p = ease(u_progress);
+  float col = floor(v_uv.x * 3.0);
+  float dir = mod(col, 2.0) < 0.5 ? -1.0 : 1.0;
+  float off = p * (1.02 + col * 0.08);
+  vec2 uv = vec2(v_uv.x, v_uv.y + dir * off);
+  bool gone = uv.y < 0.0 || uv.y > 1.0;
+  outColor = gone ? B(v_uv) : A(uv);
+}`,
+  'split-bounce': `void main() {
+  float p = clamp(backInOut(u_progress), 0.0, 1.0);
+  float pe = p * 1.05 - 0.025;
+  float d = abs(v_uv.x - 0.5) * 2.0;
+  float revealed = smoothstep(0.0, 0.012, pe - d);
+  vec2 uv = vec2(v_uv.x < 0.5 ? v_uv.x + p * 0.5 : v_uv.x - p * 0.5, v_uv.y);
+  outColor = mix(A(uv), B(v_uv), revealed);
+}`,
+  'split-bars': `void main() {
+  float bars = 7.0;
+  float bar = floor(v_uv.x * bars);
+  float delay = hash12(vec2(bar, 3.0)) * 0.3;
+  float lp = clamp((u_progress - delay) / 0.7, 0.0, 1.0);
+  float pe = ease(lp) * 1.04 - 0.02;
+  float m = 1.0 - smoothstep(pe - 0.02, pe + 0.02, v_uv.y);
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  // ---- Third wave: liquid and ink ----------------------------------------
+  'ink-swipe': `void main() {
+  vec2 sp = v_uv * vec2(aspect(), 1.0);
+  float e = ease(u_progress) * 1.6 - 0.3
+    + (fbm(vec2(sp.y * 2.5, 3.7)) - 0.5) * 0.3
+    + (fbm(sp * 5.0) - 0.5) * 0.12;
+  float m = 1.0 - smoothstep(e - 0.04, e + 0.04, v_uv.x);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float rim = (1.0 - smoothstep(0.0, 0.045, abs(v_uv.x - e))) * sin(u_progress * PI);
+  outColor = vec4(c.rgb * (1.0 - rim * 0.25), c.a);
+}`,
+  'ink-splash': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress);
+  float m = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    vec2 c = vec2(aspect() * 0.5 - fi * 0.22, (hash11(fi * 3.3 + 0.7) - 0.5) * 0.7);
+    float lp = clamp((p - fi * 0.08) / 0.6, 0.0, 1.0);
+    float r = easeOut(lp) * 1.35;
+    float d = length(sp - c) + (fbm(sp * 4.0 + fi * 1.7) - 0.5) * 0.15;
+    float bm = (1.0 - smoothstep(r - 0.04, r + 0.04, d)) * smoothstep(0.0, 0.06, lp);
+    m = max(m, bm);
+  }
+  m = max(m, smoothstep(0.93, 1.0, u_progress));
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float rim = smoothstep(0.0, 0.25, m) * (1.0 - smoothstep(0.75, 1.0, m)) * sin(u_progress * PI);
+  outColor = vec4(c.rgb * (1.0 - rim * 0.2), c.a);
+}`,
+  'ink-spill': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress);
+  vec2 c0 = vec2(aspect() * 0.18, 0.0);
+  float n = fbm(rot(u_progress * 2.5) * sp * 2.5 + 3.0);
+  float r = easeOut(p) * 2.1;
+  float d = length(sp - c0) + (n - 0.5) * 0.5;
+  float m = (1.0 - smoothstep(r - 0.05, r + 0.05, d)) * smoothstep(0.0, 0.04, u_progress);
+  m = max(m, smoothstep(0.93, 1.0, u_progress));
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  'ink-fill': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress);
+  float n = fbm(sp * 3.0 + 5.0);
+  float r = easeOut(p) * 1.7;
+  float d = length(sp) + (n - 0.5) * 0.45;
+  float m = (1.0 - smoothstep(r - 0.05, r + 0.05, d)) * smoothstep(0.0, 0.04, u_progress);
+  m = max(m, smoothstep(0.93, 1.0, u_progress));
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  'ink-fall': `void main() {
+  vec2 sp = v_uv * vec2(aspect(), 1.0);
+  float f = ease(u_progress) * 1.6 - 0.3
+    + (fbm(vec2(sp.x * 6.0, 0.5)) - 0.5) * 0.3
+    + (fbm(sp * 5.0) - 0.5) * 0.1;
+  float m = smoothstep(1.0 - f - 0.05, 1.0 - f + 0.05, v_uv.y);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float rim = (1.0 - smoothstep(0.0, 0.05, abs(v_uv.y - (1.0 - f)))) * sin(u_progress * PI);
+  outColor = vec4(c.rgb * (1.0 - rim * 0.2), c.a);
+}`,
+  'ink-rise': `void main() {
+  vec2 sp = v_uv * vec2(aspect(), 1.0);
+  float f = ease(u_progress) * 1.6 - 0.3
+    + (fbm(vec2(sp.x * 6.0, 4.5)) - 0.5) * 0.3
+    + (fbm(sp * 5.0 + 2.0) - 0.5) * 0.1;
+  float m = 1.0 - smoothstep(f - 0.05, f + 0.05, v_uv.y);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float rim = (1.0 - smoothstep(0.0, 0.05, abs(v_uv.y - f))) * sin(u_progress * PI);
+  outColor = vec4(c.rgb * (1.0 - rim * 0.2), c.a);
+}`,
+  'ink-spiral': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float r = length(sp);
+  float a = atan(sp.y, sp.x) / TAU + 0.5;
+  float t = a + r * 0.55;
+  float F = ease(u_progress) * 2.6 - 0.7 + (fbm(sp * 3.5) - 0.5) * 0.14;
+  float m = smoothstep(t - 0.05, t + 0.05, F);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float rim = (1.0 - smoothstep(0.0, 0.05, abs(t - F))) * sin(u_progress * PI);
+  outColor = vec4(c.rgb * (1.0 - rim * 0.2), c.a);
+}`,
+  'ink-rotate': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress);
+  vec2 c0 = vec2(-aspect() * 0.3, 0.0);
+  float n = fbm(rot(u_progress * 3.0) * sp * 2.2 + 4.0);
+  float r = easeOut(p) * 2.3;
+  float d = length(sp - c0) + (n - 0.5) * 0.55;
+  float m = (1.0 - smoothstep(r - 0.05, r + 0.05, d)) * smoothstep(0.0, 0.04, u_progress);
+  m = max(m, smoothstep(0.93, 1.0, u_progress));
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  'ink-twist': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress);
+  float n = fbm(rot(u_progress * 2.5) * sp * 3.0 + 11.0);
+  float front = p * 1.7 - 0.25;
+  float d = length(sp) + (n - 0.5) * 0.55;
+  float m = (1.0 - smoothstep(front - 0.05, front + 0.05, d)) * smoothstep(0.0, 0.04, u_progress);
+  m = max(m, smoothstep(0.95, 1.0, u_progress));
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  'ink-dust': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress); float s = sin(u_progress * PI);
+  float r = length(sp) + (fbm(sp * 3.0 + 5.0) - 0.5) * 0.5;
+  float front = p * 1.8 - 0.3;
+  float m = (1.0 - smoothstep(front - 0.04, front + 0.04, r)) * smoothstep(0.0, 0.04, u_progress);
+  m = max(m, smoothstep(0.93, 1.0, u_progress));
+  float speck = hash12(floor(v_uv * u_res * 0.6));
+  float linger = step(0.6, speck) * s * smoothstep(0.3, 0.9, m) * 0.9;
+  outColor = mix(A(v_uv), B(v_uv), clamp(m - linger, 0.0, 1.0));
+}`,
+  'leaf-wipe': `vec3 leafPal(float i) { return mix(vec3(0.16, 0.45, 0.2), vec3(0.45, 0.75, 0.3), fract(i * 0.37)); }
+void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = u_progress;
+  bool first = p < 0.5;
+  float lp = first ? easeOut(clamp(p * 2.0, 0.0, 1.0)) : easeIn(clamp(p * 2.0 - 1.0, 0.0, 1.0));
+  vec4 col = mix(A(v_uv), B(v_uv), smoothstep(0.42, 0.58, p));
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    vec2 c = vec2((hash11(fi * 2.9 + 0.3) - 0.5) * aspect() * 0.95, (hash11(fi * 5.1 + 0.8) - 0.5) * 0.85);
+    float stag = clamp((lp - fi * 0.07) / 0.7, 0.0, 1.0);
+    float sc = first ? stag : 1.0 - stag;
+    vec2 q = rot(fi * 1.1 + 0.4) * (sp - c);
+    float d = length(q * vec2(1.0, 1.9)) - 0.55 * sc;
+    float m = (1.0 - smoothstep(-0.025, 0.025, d)) * smoothstep(0.0, 0.04, sc);
+    vec3 dc = leafPal(fi) * (0.85 + 0.3 * clamp(1.0 + d * 4.0, 0.0, 1.0));
+    col = col * (1.0 - m) + vec4(dc * m, m);
+  }
+  outColor = col;
+}`,
+  'flame-wipe': `void main() {
+  vec2 sp = v_uv * vec2(aspect(), 1.0);
+  float s = sin(u_progress * PI);
+  float n = fbm(vec2(v_uv.x * 3.0, v_uv.y * 4.0 - u_progress * 2.0));
+  float n2 = fbm(sp * vec2(6.0, 3.0));
+  float f = ease(u_progress) * 1.9 - 0.5 + (n - 0.5) * 0.3;
+  float arg = v_uv.x + (n2 - 0.5) * 0.2;
+  float m = 1.0 - smoothstep(f - 0.04, f + 0.04, arg);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float rim = (1.0 - smoothstep(0.0, 0.09, abs(arg - f))) * s;
+  vec3 hot = mix(vec3(1.0, 0.25, 0.02), vec3(1.0, 0.8, 0.2), rim);
+  outColor = vec4(c.rgb + hot * rim * 1.1 * s, c.a);
+}`,
+  // ---- Third wave: bokeh, burns, colour shapes and flips ------------------
+  'bokeh-soft': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  vec2 r = vec2(1.0 / aspect(), 1.0) * 0.02 * s;
+  float j = hash12(v_uv * u_res) * TAU;
+  vec4 a = vec4(0.0); vec4 b = vec4(0.0);
+  for (int i = 0; i < 24; i++) {
+    float ang = float(i) * 2.39996323 + j; float d = sqrt((float(i) + 0.5) / 24.0);
+    vec2 o = vec2(cos(ang), sin(ang)) * d * r;
+    a += Ac(v_uv + o); b += Bc(v_uv + o);
+  }
+  a /= 24.0; b /= 24.0;
+  vec4 c = mix(a, b, smoothstep(0.3, 0.7, p));
+  float glow = pow(clamp(luma(c.a > 0.0 ? c.rgb / c.a : c.rgb), 0.0, 1.0), 3.0) * s * 0.3;
+  outColor = vec4(c.rgb + glow * c.a, c.a);
+}`,
+  'bokeh-bright': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  vec2 r = vec2(1.0 / aspect(), 1.0) * 0.038 * s;
+  float j = hash12(v_uv * u_res) * TAU;
+  vec4 a = vec4(0.0); vec4 b = vec4(0.0);
+  for (int i = 0; i < 24; i++) {
+    float ang = float(i) * 2.39996323 + j; float d = sqrt((float(i) + 0.5) / 24.0);
+    vec2 o = vec2(cos(ang), sin(ang)) * d * r;
+    a += Ac(v_uv + o); b += Bc(v_uv + o);
+  }
+  a /= 24.0; b /= 24.0;
+  vec4 c = mix(a, b, smoothstep(0.3, 0.7, p));
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  vec3 discs = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    vec2 dc = vec2(hash11(fi * 3.17 + 0.2) - 0.5, hash11(fi * 7.13 + 0.6) - 0.5) * vec2(aspect(), 1.0) * 0.8;
+    float dd = length(sp - dc);
+    vec3 dcol = 0.5 + 0.5 * cos(TAU * (fi / 6.0 + vec3(0.0, 0.33, 0.67)));
+    discs += dcol * exp(-dd * dd * 60.0) * 0.5;
+  }
+  float hi = smoothstep(0.55, 1.0, luma(c.a > 0.0 ? c.rgb / c.a : c.rgb));
+  outColor = vec4(c.rgb + (discs * 0.35 + hi * c.rgb * 0.6) * s, c.a);
+}`,
+  'bokeh-twirl': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  vec2 asp = vec2(aspect(), 1.0);
+  vec2 q = (v_uv - 0.5) * asp;
+  float tw = s * 0.9 * (1.0 - smoothstep(0.0, 0.9, length(q)));
+  vec2 r = vec2(1.0 / aspect(), 1.0) * 0.026 * s;
+  float j = hash12(v_uv * u_res) * TAU;
+  vec4 a = vec4(0.0); vec4 b = vec4(0.0);
+  for (int i = 0; i < 24; i++) {
+    float ang = float(i) * 2.39996323 + j; float d = sqrt((float(i) + 0.5) / 24.0);
+    vec2 o = vec2(cos(ang), sin(ang)) * d * r;
+    a += Ac(rot(tw) * (q + o * asp) / asp + 0.5);
+    b += Bc(rot(-tw) * (q + o * asp) / asp + 0.5);
+  }
+  outColor = mix(a, b, smoothstep(0.3, 0.7, p)) / 24.0;
+}`,
+  'swipe-burn': `void main() {
+  float p = u_progress; float s = sin(p * PI);
+  float v = fbm(v_uv * vec2(aspect(), 1.0) * 3.0 + 1.0);
+  float f = ease(p) * 0.85 - 0.12 - v * 0.12;
+  float dEdge = min(v_uv.x, 1.0 - v_uv.x);
+  float m = 1.0 - smoothstep(f - 0.05, f + 0.05, dEdge);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float glow = exp(-abs(dEdge - f) * 22.0) * s;
+  vec3 hot = mix(vec3(1.0, 0.35, 0.05), vec3(1.0, 0.9, 0.6), glow);
+  outColor = vec4(c.rgb + hot * glow * 1.3 * s, c.a);
+}`,
+  'color-circles': `vec3 pal(float i) { return 0.55 + 0.45 * cos(TAU * (i * 0.27 + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = u_progress;
+  bool first = p < 0.5;
+  float lp = first ? easeOut(clamp(p * 2.0, 0.0, 1.0)) : easeIn(clamp(p * 2.0 - 1.0, 0.0, 1.0));
+  vec4 col = first ? A(v_uv) : B(v_uv);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    vec2 c = vec2((fi - 1.0) * aspect() * 0.26, (hash11(fi * 4.3 + 0.5) - 0.5) * 0.44);
+    float stag = clamp((lp - fi * 0.12) / 0.7, 0.0, 1.0);
+    float r = (first ? stag : 1.0 - stag) * 1.45;
+    float d = length(sp - c);
+    float m = (1.0 - smoothstep(r - 0.03, r + 0.03, d)) * smoothstep(0.0, 0.05, r);
+    vec3 dc = pal(fi) * (0.85 + 0.3 * clamp(1.0 - d / max(r, 1e-3), 0.0, 1.0));
+    col = col * (1.0 - m) + vec4(dc * m, m);
+  }
+  outColor = col;
+}`,
+  'panel-circles': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float p = ease(u_progress);
+  float m = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    vec2 c = vec2((hash11(fi * 2.3 + 0.9) - 0.5) * aspect() * 1.1, (hash11(fi * 6.7 + 0.1) - 0.5) * 1.1);
+    float lp = clamp((p - fi * 0.07) / 0.65, 0.0, 1.0);
+    float r = easeOut(lp) * 1.3;
+    float bm = (1.0 - smoothstep(r - 0.04, r + 0.04, length(sp - c))) * smoothstep(0.0, 0.06, lp);
+    m = max(m, bm);
+  }
+  m = max(m, smoothstep(0.93, 1.0, u_progress));
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  'multi-circle': `void main() {
+  float nx = floor(4.0 * aspect() + 0.5);
+  vec2 grid = vec2(nx, 4.0);
+  vec2 g = v_uv * grid;
+  vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+  float h = hash12(id * 1.31);
+  float lp = clamp((ease(u_progress) - h * 0.25) / 0.7, 0.0, 1.0);
+  float r = easeOut(lp) * 0.78;
+  float dir = h > 0.5 ? 1.0 : -1.0;
+  vec2 fc = rot(dir * sin(u_progress * PI) * 0.8) * f;
+  float m = (1.0 - smoothstep(r - 0.03, r + 0.03, length(f))) * step(0.001, lp);
+  vec4 b = B((id + 0.5 + fc) / grid);
+  outColor = mix(A(v_uv), b, m);
+}`,
+  'color-tubes': `vec3 pal(float i) { return 0.55 + 0.45 * cos(TAU * (i * 0.27 + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  float t = (v_uv.x * aspect() + v_uv.y) / (aspect() + 1.0);
+  float F = ease(u_progress) * 2.2 - 0.6;
+  float back = F - 0.55;
+  vec4 a = A(v_uv); vec4 b = B(v_uv);
+  float mB = 1.0 - smoothstep(back - 0.02, back + 0.02, t);
+  float mL = smoothstep(back - 0.02, back + 0.02, t) * (1.0 - smoothstep(F - 0.02, F + 0.02, t));
+  float idx = floor(clamp((F - t) / 0.55, 0.0, 0.999) * 4.0);
+  vec4 c = mix(a, b, mB);
+  outColor = c * (1.0 - mL) + vec4(pal(idx) * mL, mL);
+}`,
+  'color-slides': `vec3 pal(float i) { return 0.55 + 0.45 * cos(TAU * (i * 0.27 + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  float rows = 4.0;
+  float row = floor(v_uv.y * rows);
+  float lp = clamp((u_progress - row * 0.05) / 0.85, 0.0, 1.0);
+  float e = mix(-0.45, 1.1, ease(lp));
+  float mB = 1.0 - smoothstep(e - 0.015, e + 0.015, v_uv.x);
+  float mC = smoothstep(e - 0.015, e + 0.015, v_uv.x) * (1.0 - smoothstep(e + 0.42 - 0.015, e + 0.42 + 0.015, v_uv.x));
+  vec4 c = mix(A(v_uv), B(v_uv), mB);
+  outColor = c * (1.0 - mC) + vec4(pal(row) * mC, mC);
+}`,
+  'slide-rotate': `vec3 pal(float i) { return 0.55 + 0.45 * cos(TAU * (i * 0.27 + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  vec2 q = vec2((v_uv.x - 1.0) * aspect(), v_uv.y);
+  float a = atan(q.y, q.x);
+  float bnd = mix(1.45, 4.1, ease(u_progress));
+  float trail = bnd - 0.85;
+  float mB = 1.0 - smoothstep(trail - 0.02, trail + 0.02, a);
+  float mL = smoothstep(trail - 0.02, trail + 0.02, a) * (1.0 - smoothstep(bnd - 0.02, bnd + 0.02, a));
+  float idx = floor(clamp((bnd - a) / 0.85, 0.0, 0.999) * 4.0);
+  vec4 c = mix(A(v_uv), B(v_uv), mB);
+  outColor = c * (1.0 - mL) + vec4(pal(idx) * mL, mL);
+}`,
+  'stripes-angled': `void main() {
+  float u = fract((v_uv.x * aspect() + (1.0 - v_uv.y)) * 3.0);
+  float fill = 1.05 - ease(u_progress) * 1.15;
+  float m = smoothstep(fill - 0.03, fill + 0.03, abs(u - 0.5) * 2.0);
+  outColor = mix(A(v_uv), B(v_uv), m);
+}`,
+  'triangles-up': `float sdTri(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+  vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+  vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+  vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+  vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+  vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+  float sg = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 dd = min(min(vec2(dot(pq0, pq0), sg * (v0.x * e0.y - v0.y * e0.x)),
+                    vec2(dot(pq1, pq1), sg * (v1.x * e1.y - v1.y * e1.x))),
+                    vec2(dot(pq2, pq2), sg * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(dd.x) * sign(dd.y);
+}
+vec3 pal(float i) { return 0.55 + 0.45 * cos(TAU * (i * 0.27 + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  vec2 sp = v_uv * vec2(aspect(), 1.0);
+  float cell = 0.36;
+  vec2 g = sp / cell;
+  vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+  float p = u_progress;
+  bool first = p < 0.5;
+  float lp0 = first ? easeOut(clamp(p * 2.0, 0.0, 1.0)) : easeIn(clamp(p * 2.0 - 1.0, 0.0, 1.0));
+  float stag = clamp((lp0 - hash12(id * 1.7) * 0.25) / 0.75, 0.0, 1.0);
+  float k = (first ? stag : 1.0 - stag) * 0.85;
+  float dUp = sdTri(f, vec2(0.0, 0.45) * k, vec2(-0.5, -0.4) * k, vec2(0.5, -0.4) * k);
+  float dDown = sdTri(f, vec2(0.0, -0.45) * k, vec2(0.5, 0.4) * k, vec2(-0.5, 0.4) * k);
+  float d = min(dUp, dDown);
+  float m = (1.0 - smoothstep(-0.03, 0.03, d)) * smoothstep(0.0, 0.05, k);
+  vec4 base = mix(A(v_uv), B(v_uv), smoothstep(0.42, 0.58, p));
+  vec3 dc = pal(hash12(id * 2.3) * 6.0);
+  outColor = base * (1.0 - m) + vec4(dc * m, m);
+}`,
+  'spiral-colors': `vec3 pal(float t) { return 0.55 + 0.45 * cos(TAU * (t + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float r = length(sp);
+  float a = atan(sp.y, sp.x) / TAU + 0.5;
+  float t = a + r * 0.8;
+  float F = ease(u_progress) * 2.6 - 0.55 + (fbm(sp * 3.0) - 0.5) * 0.1;
+  float m = smoothstep(t - 0.04, t + 0.04, F);
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float band = (1.0 - smoothstep(0.0, 0.18, abs(t - F))) * sin(u_progress * PI);
+  vec3 tint = pal(F * 0.8);
+  outColor = c * (1.0 - band * 0.85) + vec4(tint * band * 0.85, band * 0.85);
+}`,
+  'diagonal-colors': `vec3 pal(float i) { return 0.55 + 0.45 * cos(TAU * (i * 0.27 + vec3(0.0, 0.33, 0.67))); }
+void main() {
+  float t = (v_uv.x * aspect() + (1.0 - v_uv.y)) / (aspect() + 1.0);
+  float F = ease(u_progress) * 1.3 - 0.15;
+  float dNear = min(t, 1.0 - t);
+  float mB = 1.0 - smoothstep(F - 0.32, F - 0.28, dNear);
+  float mL = smoothstep(F - 0.32, F - 0.28, dNear) * (1.0 - smoothstep(F - 0.02, F + 0.02, dNear));
+  float idx = floor(clamp((F - dNear) / 0.3, 0.0, 0.999) * 4.0);
+  vec4 c = mix(A(v_uv), B(v_uv), mB);
+  outColor = c * (1.0 - mL) + vec4(pal(idx) * mL, mL);
+}`,
+  'orbs-in': `void main() {
+  vec2 sp = (v_uv - 0.5) * vec2(aspect(), 1.0);
+  float e = ease(u_progress); float s = sin(u_progress * PI);
+  vec3 glow = vec3(0.0);
+  float cover = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float ang = fi / 6.0 * TAU + 0.5;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    vec2 c = dir * (1.0 - e) * 0.85;
+    float d = length(sp - c);
+    vec3 oc = 0.5 + 0.5 * cos(TAU * (fi / 6.0 + vec3(0.0, 0.33, 0.67)));
+    glow += oc * exp(-d * d * 18.0) * 0.8;
+    cover = max(cover, 1.0 - smoothstep(0.0, 0.28, d));
+  }
+  vec4 c = mix(A(v_uv), B(v_uv), smoothstep(0.45, 0.62, u_progress));
+  float flash = exp(-pow((u_progress - 0.55) * 4.5, 2.0)) * s;
+  outColor = vec4(c.rgb + glow * s * (0.35 + cover * 0.4) + vec3(1.0) * flash * 0.25 * c.a, c.a);
+}`,
+  'shape-fall': `void main() {
+  float pos = mix(1.08, -1.08, ease(u_progress));
+  float edge = pos + sin(v_uv.x * PI) * 0.04;
+  float mP = smoothstep(edge - 0.01, edge + 0.01, v_uv.y) * (1.0 - smoothstep(edge + 0.99, edge + 1.01, v_uv.y));
+  float mB = smoothstep(edge + 0.99, edge + 1.01, v_uv.y);
+  vec4 c = mix(A(v_uv), B(v_uv), mB);
+  vec3 dc = vec3(0.42, 0.32, 0.92);
+  outColor = c * (1.0 - mP) + vec4(dc * mP, mP);
+}`,
+  'box-fall': `void main() {
+  float nx = floor(4.0 * aspect() + 0.5);
+  vec2 grid = vec2(nx, 4.0);
+  vec2 g = v_uv * grid;
+  vec2 id = floor(g); vec2 f = fract(g);
+  float delay = (id.y / grid.y) * 0.2 + hash12(id * 1.93) * 0.15;
+  float lp = easeOut(clamp((u_progress - delay) / 0.65, 0.0, 1.0));
+  float drop = (1.0 - lp) * 1.05;
+  float m = (1.0 - smoothstep(1.0 - drop - 0.03, 1.0 - drop + 0.03, f.y)) * step(0.001, lp);
+  m = max(m, smoothstep(0.97, 1.0, u_progress));
+  vec2 buv = (id + vec2(f.x, clamp(f.y + drop, 0.0, 1.0))) / grid;
+  vec4 b = B(buv);
+  vec4 a = A(v_uv);
+  float sh = (1.0 - smoothstep(0.0, 0.1, abs(f.y - (1.0 - drop)))) * step(0.001, lp) * (1.0 - step(0.999, lp)) * 0.3;
+  vec4 c = mix(a, b, m);
+  outColor = vec4(c.rgb * (1.0 - sh * (1.0 - m)), c.a);
+}`,
+  'panels-in': `void main() {
+  float F = ease(u_progress) * 0.58 - 0.02;
+  float mL = 1.0 - smoothstep(F - 0.01, F + 0.01, v_uv.x);
+  float mR = smoothstep(1.0 - F - 0.01, 1.0 - F + 0.01, v_uv.x);
+  float mB = 1.0 - smoothstep(F - 0.01, F + 0.01, v_uv.y);
+  float mT = smoothstep(1.0 - F - 0.01, 1.0 - F + 0.01, v_uv.y);
+  float m = max(max(mL, mR), max(mB, mT));
+  vec4 c = mix(A(v_uv), B(v_uv), m);
+  float eL = 1.0 - smoothstep(0.0, 0.012, abs(v_uv.x - F));
+  float eR = 1.0 - smoothstep(0.0, 0.012, abs(v_uv.x - (1.0 - F)));
+  float eB = 1.0 - smoothstep(0.0, 0.012, abs(v_uv.y - F));
+  float eT = 1.0 - smoothstep(0.0, 0.012, abs(v_uv.y - (1.0 - F)));
+  float edge = max(max(eL, eR), max(eB, eT));
+  float s = sin(u_progress * PI);
+  outColor = vec4(c.rgb * (1.0 - edge * 0.18 * s), c.a);
+}`,
+  'flip-up': `void main() {
+  float th = ease(u_progress) * PI;
+  vec2 sp = (v_uv - 0.5) * (1.0 + 0.3 * sin(u_progress * PI));
+  float D = 2.5;
+  vec3 o = vec3(0.0, 0.0, -D); vec3 d = vec3(sp, D);
+  vec3 n = vec3(0.0, sin(th), -cos(th)); vec3 t = vec3(0.0, cos(th), sin(th));
+  float dn = dot(d, n);
+  if (abs(dn) < 1e-5) { outColor = vec4(0.0); return; }
+  vec3 h = o + d * (dot(-o, n) / dn);
+  vec2 uv = vec2(h.x + 0.5, dot(h, t) + 0.5);
+  if (!inside(uv)) { outColor = vec4(0.0); return; }
+  float cs = abs(dot(normalize(d), n));
+  float cs0 = abs(normalize(d).z);
+  float shade = clamp(cs / max(cs0, 1e-4), 0.35, 1.0);
+  vec4 c = dn < 0.0 ? A(uv) : B(vec2(uv.x, 1.0 - uv.y));
+  outColor = vec4(c.rgb * shade, c.a);
+}`,
+  'flip-down': `void main() {
+  float th = -ease(u_progress) * PI;
+  vec2 sp = (v_uv - 0.5) * (1.0 + 0.3 * sin(u_progress * PI));
+  float D = 2.5;
+  vec3 o = vec3(0.0, 0.0, -D); vec3 d = vec3(sp, D);
+  vec3 n = vec3(0.0, sin(th), -cos(th)); vec3 t = vec3(0.0, cos(th), sin(th));
+  float dn = dot(d, n);
+  if (abs(dn) < 1e-5) { outColor = vec4(0.0); return; }
+  vec3 h = o + d * (dot(-o, n) / dn);
+  vec2 uv = vec2(h.x + 0.5, dot(h, t) + 0.5);
+  if (!inside(uv)) { outColor = vec4(0.0); return; }
+  float cs = abs(dot(normalize(d), n));
+  float cs0 = abs(normalize(d).z);
+  float shade = clamp(cs / max(cs0, 1e-4), 0.35, 1.0);
+  vec4 c = dn < 0.0 ? A(uv) : B(vec2(uv.x, 1.0 - uv.y));
+  outColor = vec4(c.rgb * shade, c.a);
+}`,
 };

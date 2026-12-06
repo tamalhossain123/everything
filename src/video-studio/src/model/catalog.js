@@ -117,6 +117,7 @@ export const TRANSITION_CATEGORIES = [
   { id: 'glitch', label: 'Glitch' },
   { id: '3d', label: '3D' },
   { id: 'blur', label: 'Blur' },
+  { id: 'liquid', label: 'Liquid' },
 ];
 
 export const TRANSITIONS = [
