@@ -9,7 +9,8 @@ import {
 import {
   MAX_CLIP_EFFECTS, canHaveEffects, normalizeClipEffects, addClipEffect, removeClipEffect, moveClipEffect, setClipEffectOn, setClipEffectParam, activeClipEffects,
 } from '../src/model/clip-effects.js';
-import { HSL_RANGES, CURVE_CHANNELS } from '../src/model/color.js';
+import { HSL_RANGES, CURVE_CHANNELS, normalizeGrade } from '../src/model/color.js';
+import { BUILTIN_PRESETS } from '../src/model/builtin-presets.js';
 import { normalizeClip, normalizeProject, makeClip, DEFAULT_ADJUST } from '../src/model/project.js';
 import { splitClip, duplicateClip, findClip, addClip } from '../src/model/timeline.js';
 import { sliceProject } from '../src/model/slice.js';
@@ -100,6 +101,51 @@ describe('look catalog', () => {
         });
       }
     }
+  });
+});
+
+describe('cinematic color templates', () => {
+  const templates = FILTERS.filter((f) => f.cat === 'templates');
+
+  it('ships exactly 24 default templates under their own category', () => {
+    expect(FILTER_CATEGORIES.find((c) => c.id === 'templates')?.label).toBe('Color Templates');
+    expect(templates).toHaveLength(24);
+    expect(dupes(ids(templates))).toEqual([]);
+  });
+
+  it('gives every template a complete one-click grade with in-range values', () => {
+    const known = new Set([...Object.keys(DEFAULT_ADJUST), 'mono', 'shadowTint', 'highlightTint', 'splitAmount']);
+    for (const f of templates) {
+      expect(Object.keys(f.p).length, f.id).toBeGreaterThanOrEqual(4);
+      for (const [k, v] of Object.entries(f.p)) {
+        expect(known.has(k), `${f.id}.${k}`).toBe(true);
+        if (typeof v === 'number' && k !== 'splitAmount') expect(Math.abs(v), `${f.id}.${k}`).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it('keeps template ids distinct from the pre-existing filters', () => {
+    const others = new Set(FILTERS.filter((f) => f.cat !== 'templates').map((f) => f.id));
+    for (const f of templates) expect(others.has(f.id), f.id).toBe(false);
+  });
+
+  it('mirrors every template as an editable built-in preset', () => {
+    expect(BUILTIN_PRESETS).toHaveLength(24);
+    for (const p of BUILTIN_PRESETS) {
+      expect(p.builtin).toBe(true);
+      expect(Object.keys(p.adjust).sort()).toEqual(Object.keys(DEFAULT_ADJUST).sort());
+      for (const v of Object.values(p.adjust)) expect(Math.abs(v)).toBeLessThanOrEqual(100);
+      if (p.grade) {
+        const norm = normalizeGrade(p.grade);
+        expect(norm, p.id).toBeTruthy();
+        // Normalization only fills zero components; the tuned values survive.
+        for (const [r, v] of Object.entries(p.grade.hsl || {})) expect(norm.hsl[r], `${p.id} hsl ${r}`).toMatchObject(v);
+        expect(normalizeGrade(norm)).toEqual(norm);
+      }
+    }
+    const teal = BUILTIN_PRESETS.find((p) => p.id === 'builtin-blockbuster-teal');
+    expect(teal.adjust.contrast).toBe(26);
+    expect(Math.hypot(teal.grade.wheels.shadows.x, teal.grade.wheels.shadows.y)).toBeGreaterThan(0.3);
   });
 });
 

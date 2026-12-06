@@ -63,6 +63,7 @@ export const EFFECTS = [
 
 export const FILTER_CATEGORIES = [
   { id: 'featured', label: 'Essentials' },
+  { id: 'templates', label: 'Color Templates' },
   { id: 'portrait', label: 'Portrait' },
   { id: 'landscape', label: 'Landscape' },
   { id: 'food', label: 'Food' },
