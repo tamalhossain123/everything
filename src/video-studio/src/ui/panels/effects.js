@@ -7,6 +7,7 @@
  */
 import { h } from '../../lib/dom.js';
 import { EFFECTS, EFFECT_CATEGORIES } from '../../model/catalog.js';
+import { isVfxEffect } from '../../model/vfx.js';
 import { canHaveEffects, MAX_CLIP_EFFECTS } from '../../model/clip-effects.js';
 import { isBodyEffect } from '../../model/body-effects.js';
 import { toast } from '../dialog.js';
@@ -34,13 +35,15 @@ export function effectsTab(ctx) {
       ? `Click an effect to add it to the selected clip (${n} of ${MAX_CLIP_EFFECTS}). Drag one onto empty timeline space for an effect layer over everything below.`
       : 'Click an effect to add an effect layer at the playhead. Select a clip first, or drop an effect on a clip, to apply it to that clip only.';
   };
+  // The VFX pack lives in EFFECTS like any effect, but has its own tab.
+  const ownCategories = EFFECT_CATEGORIES.filter((c) => !c.id.startsWith('vfx-'));
   const layout = tabLayout({
     title: 'Effects',
-    categories: [{ id: 'all', label: 'All' }, ...EFFECT_CATEGORIES],
+    categories: [{ id: 'all', label: 'All' }, ...ownCategories],
     render(cat, q) {
       shownCat = cat;
       syncHint();
-      const list = EFFECTS.filter((e) => (cat === 'all' || e.cat === cat) && matchesLook(e, q, EFFECT_CATEGORIES));
+      const list = EFFECTS.filter((e) => !isVfxEffect(e.id) && (cat === 'all' || e.cat === cat) && matchesLook(e, q, ownCategories));
       if (!list.length) return h('div', hint, emptyState('search', 'No effects found', 'Try another word.'));
       return h('div', hint, tileGrid(list.map((e) => {
         const t = tile({

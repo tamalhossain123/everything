@@ -1,6 +1,6 @@
 /**
  * Assets panel (top left): a row of category tabs (Media, Audio, Text,
- * Captions, Avatars, Graphics, Transitions, Effects, Filters, Color, Templates)
+ * Captions, Avatars, Graphics, Transitions, Effects, VFX, Filters, Color, Templates)
  * over a sidebar of sub-categories and a grid of items. The tabs are
  * compact (icon over a short label) so they all fit a default-width panel;
  * when the panel is narrower the ones that don't fit go into a More menu.
@@ -15,6 +15,7 @@ import { audioTab } from './audio.js';
 import { textTab } from './text.js';
 import { stickersTab } from './stickers.js';
 import { effectsTab } from './effects.js';
+import { vfxTab } from './vfx.js';
 import { transitionsTab } from './transitions.js';
 import { filtersTab } from './filters.js';
 import { adjustTab } from './adjust.js';
@@ -33,6 +34,7 @@ export const ASSET_TABS = [
   { id: 'stickers', label: 'Graphics', icon: 'sticker', make: stickersTab },
   { id: 'transitions', label: 'Transitions', icon: 'transition', make: transitionsTab },
   { id: 'effects', label: 'Effects', icon: 'effects', make: effectsTab },
+  { id: 'vfx', label: 'VFX', icon: 'zap', make: vfxTab },
   { id: 'filters', label: 'Filters', icon: 'filters', make: filtersTab },
   { id: 'adjust', label: 'Color', icon: 'adjust', make: adjustTab },
   { id: 'templates', label: 'Templates', icon: 'template', make: templatesTab },

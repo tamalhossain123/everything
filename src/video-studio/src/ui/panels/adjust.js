@@ -10,7 +10,7 @@ import { icon } from '../../lib/icons.js';
 import { getLut, loadLut, dropLut } from '../../engine/luts.js';
 import { tabLayout, tileGrid, tile, emptyState } from './common.js';
 import { gradePreview } from './previews.js';
-import { isGradable, chooseLutFiles, applyLut, colorPresets, onPresetsChanged, applyPreset, removePreset } from '../color-tools.js';
+import { isGradable, chooseLutFiles, applyLut, colorPresets, builtinPresets, onPresetsChanged, applyPreset, removePreset } from '../color-tools.js';
 import { confirmDialog, toast } from '../dialog.js';
 
 const CATEGORIES = [
@@ -141,20 +141,25 @@ export function adjustTab(ctx) {
 
   function renderPresets(q) {
     const clip = target();
-    const all = colorPresets();
-    if (!all.length) return emptyState('bookmark', 'No presets yet', 'Grade a clip, then choose "Save as preset" in Details > Color > Basic to reuse the look here.');
+    const all = [...colorPresets(), ...builtinPresets()];
     const list = all.filter((p) => !q || p.name.toLowerCase().includes(q));
     hint.textContent = clip ? 'Click a preset to apply it to the selected clip.' : 'Click a preset to add it as a color layer, or select a clip first to apply it to that clip.';
-    const tiles = list.map((p) => removable(tile({
-      label: p.name,
-      preview: setupPreview(ctx, p, previews),
-      onAdd: () => use(p.name, p, (c) => applyPreset(ctx, c.id, p)),
-      drag: { kind: 'adjust', name: p.name, adjust: p.adjust, grade: p.grade },
-      addLabel: clip ? `Apply preset ${p.name} to clip` : `Add preset ${p.name} as a color layer`,
-    }), `preset ${p.name}`, async () => {
-      const ok = await confirmDialog({ title: 'Delete preset', message: `Delete the preset "${p.name}"?`, confirm: 'Delete', danger: true });
-      if (ok) removePreset(p.id);
-    }));
+    const tiles = list.map((p) => {
+      const t = tile({
+        label: p.name,
+        sub: p.builtin ? 'Built-in template' : '',
+        preview: setupPreview(ctx, p, previews),
+        onAdd: () => use(p.name, p, (c) => applyPreset(ctx, c.id, p)),
+        drag: { kind: 'adjust', name: p.name, adjust: p.adjust, grade: p.grade },
+        addLabel: clip ? `Apply preset ${p.name} to clip` : `Add preset ${p.name} as a color layer`,
+      });
+      // Built-in templates ship with the editor: they are not removable.
+      if (p.builtin) return t;
+      return removable(t, `preset ${p.name}`, async () => {
+        const ok = await confirmDialog({ title: 'Delete preset', message: `Delete the preset "${p.name}"?`, confirm: 'Delete', danger: true });
+        if (ok) removePreset(p.id);
+      });
+    });
     return h('div', hint, list.length ? tileGrid(tiles, { label: 'Color presets' }) : emptyState('search', 'No presets found', 'Try another word.'));
   }
 
