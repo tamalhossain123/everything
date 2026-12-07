@@ -4,7 +4,7 @@ import { createProject, makeClip } from '../src/model/project.js';
 import { createActions } from '../src/ui/actions.js';
 import { createInspector } from '../src/ui/inspector/index.js';
 import { adjustTab as colorAssets } from '../src/ui/panels/adjust.js';
-import { savePreset, applyPreset, colorPresets, removePreset, applyLut } from '../src/ui/color-tools.js';
+import { savePreset, applyPreset, colorPresets, builtinPresets, removePreset, applyLut } from '../src/ui/color-tools.js';
 import * as T from '../src/model/timeline.js';
 import { US } from '../src/lib/time.js';
 import { Library } from '../src/storage/library.js';
@@ -324,15 +324,41 @@ describe('presets and the Color assets tab', () => {
     expect(clip(env.v2.id).keyframes['adjust.contrast']).toBeUndefined();
     const panel = colorAssets(env.ctx);
     [...panel.el.querySelectorAll('.asset-cat')].find((b) => b.textContent === 'Your presets').click();
-    expect([...panel.el.querySelectorAll('.tile-label')].map((t) => t.textContent)).toEqual(['Punchy']);
+    const labels = [...panel.el.querySelectorAll('.tile-label')].map((t) => t.textContent);
+    expect(labels[0]).toBe('Punchy');
+    expect(labels).toHaveLength(1 + builtinPresets().length);
     // Nothing selected: the preset becomes a color layer.
     env.store.clearSelection();
     panel.el.querySelector('.tile').click();
     const layer = env.store.selected.clip;
     expect(layer).toMatchObject({ type: 'adjust', name: 'Punchy', adjust: { contrast: 25 }, grade: { lut: { id: 'lut1' } } });
     removePreset(preset.id);
-    expect(panel.el.querySelectorAll('.tile-label')).toHaveLength(0);
+    expect(panel.el.querySelectorAll('.tile-label')).toHaveLength(builtinPresets().length);
     panel.dispose();
+  });
+
+  it('applies a built-in template as editable values on a color layer, then re-saves a tweak', () => {
+    const tpl = builtinPresets().find((p) => p.id === 'builtin-blockbuster-teal');
+    expect(tpl).toBeTruthy();
+    expect(colorPresets()).toHaveLength(0);
+    applyPreset(env.ctx, env.adj.id, tpl);
+    const layer = clip(env.adj.id);
+    expect(layer.adjust.contrast).toBe(tpl.adjust.contrast);
+    expect(layer.adjust.saturation).toBe(tpl.adjust.saturation);
+    expect(layer.grade.hsl.orange).toMatchObject({ s: 28, l: 4 });
+    expect(layer.grade.hsl.aqua).toMatchObject({ h: 10, s: 25 });
+    expect(layer.grade.wheels.shadows.x).not.toBe(0);
+    // Fine-tune the applied template: the stored values themselves change.
+    env.ctx.actions.editClip(env.adj.id, 'Tweak exposure', (c) => { c.adjust.exposure = 17; });
+    expect(clip(env.adj.id).adjust.exposure).toBe(17);
+    const mine = savePreset('My Teal', clip(env.adj.id));
+    expect(mine.adjust.exposure).toBe(17);
+    expect(mine.adjust.contrast).toBe(tpl.adjust.contrast);
+    expect(colorPresets().map((p) => p.id)).toEqual([mine.id]);
+    // Built-ins are not stored in prefs and cannot be removed.
+    removePreset(tpl.id);
+    expect(builtinPresets()).toHaveLength(24);
+    expect(colorPresets().map((p) => p.id)).toEqual([mine.id]);
   });
 
   it('shows the LUT the selected clip uses after undo and edits elsewhere', async () => {
