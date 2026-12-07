@@ -7,6 +7,7 @@
 
 import { EXTRA_EFFECTS, EXTRA_TRANSITIONS, EXTRA_FILTERS } from './looks-extra.js';
 import { BODY_CATEGORY, BODY_EFFECTS } from './body-effects.js';
+import { VFX_EFFECT_CATEGORIES, VFX_EFFECTS } from './vfx.js';
 
 export const EFFECT_CATEGORIES = [
   { id: 'basic', label: 'Basic' },
@@ -19,6 +20,9 @@ export const EFFECT_CATEGORIES = [
   { id: 'party', label: 'Party' },
   { id: 'frames', label: 'Frames' },
   { id: 'weather', label: 'Weather' },
+  // The VFX pack has its own tab; these categories exist so its items are
+  // regular effects everywhere else (inspector pickers, clip stacks).
+  ...VFX_EFFECT_CATEGORIES,
   BODY_CATEGORY,
 ];
 
@@ -58,11 +62,13 @@ export const EFFECTS = [
   { id: 'split-screen', label: 'Split 3', cat: 'stylize' },
   { id: 'letterbox', label: 'Cinema bars', cat: 'stylize' },
   ...EXTRA_EFFECTS,
+  ...VFX_EFFECTS,
   ...BODY_EFFECTS,
 ];
 
 export const FILTER_CATEGORIES = [
   { id: 'featured', label: 'Essentials' },
+  { id: 'templates', label: 'Color Templates' },
   { id: 'portrait', label: 'Portrait' },
   { id: 'landscape', label: 'Landscape' },
   { id: 'food', label: 'Food' },

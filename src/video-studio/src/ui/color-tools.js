@@ -13,6 +13,7 @@ import { findClip, clipEnd, clipLabel } from '../model/timeline.js';
 import { colorMatch, scaleMatch, applyMatch } from '../model/color-match.js';
 import { clipFrames } from '../media/frame-sampler.js';
 import { putLut } from '../engine/luts.js';
+import { BUILTIN_PRESETS } from '../model/builtin-presets.js';
 import { prefs, setPref } from './prefs.js';
 import { toast } from './dialog.js';
 import { uid } from '../lib/ids.js';
@@ -72,6 +73,16 @@ const presetListeners = new Set();
 export function colorPresets() {
   const list = prefs().colorPresets;
   return Array.isArray(list) ? list : [];
+}
+
+/** The built-in color templates (never stored in prefs, never removable). */
+export function builtinPresets() {
+  return BUILTIN_PRESETS;
+}
+
+/** What the preset picker shows: the user's own presets, then the built-ins. */
+export function allColorPresets() {
+  return [...colorPresets(), ...BUILTIN_PRESETS];
 }
 
 export function onPresetsChanged(fn) {

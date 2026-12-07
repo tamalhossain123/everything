@@ -14,6 +14,7 @@
  */
 
 import { BODY_EFFECT_PARAMS } from './body-effects.js';
+import { VFX_PARAMS } from './vfx.js';
 
 const pct = (key, label, def, extra = {}) => ({ key, label, min: 0, max: 100, step: 1, unit: '%', def, ...extra });
 const strength = (def = 50, label = 'Strength', extra = {}) => pct('strength', label, def, { zeroOff: true, ...extra });
@@ -117,6 +118,8 @@ export const EFFECT_PARAMS = {
   fog: [strength(55, 'Density'), speed(30), color('color', 'Color', '#dfe4ea')],
   fireflies: [strength(55, 'Amount'), speed(40), color('color', 'Color', '#ffd860')],
   embers: [strength(55, 'Amount'), speed(50)],
+  // VFX pack (see model/vfx.js)
+  ...VFX_PARAMS,
   // People (need the person matte, see model/body-effects.js)
   ...BODY_EFFECT_PARAMS,
 };
