@@ -39,9 +39,13 @@ const float DIR = ${f(((s.dir || 0) * Math.PI) / 180)};
 const float MULTI = ${s.multi ? '1.0' : '0.0'};
 vec3 pc() { return mix(CA, u_color, 0.65); }
 // The user's Position X/Y (0..1) and its offset from the baked center:
-// centered families place themselves at POS, field families shift by POFF.
-vec2 POS = vec2(u_posx, u_posy);
-vec2 POFF = vec2(u_posx - CX, u_posy - CY);
+// centered families place themselves at pos(), field families shift by
+// poff(). These MUST be functions, not globals: GLSL ES only allows
+// constant expressions as global initializers, so a global initialized
+// from a uniform fails to compile and the whole effect silently renders
+// nothing (the original VFX bug).
+vec2 pos() { return vec2(u_posx, u_posy); }
+vec2 poff() { return vec2(u_posx - CX, u_posy - CY); }
 `;
 
 const FAMILIES = {
@@ -60,8 +64,8 @@ void main() {
   vec2 asp = vec2(aspect(), 1.0);
   float t = u_time * (0.35 + u_speed * 1.7) * SPD;
   if (MODE == 5) {
-    // Fire rain: hot streaks falling through the frame around POS.
-    vec2 rp = (v_uv - (POS - vec2(CX, 0.0))) * asp;
+    // Fire rain: hot streaks falling through the frame around pos().
+    vec2 rp = (v_uv - (pos() - vec2(CX, 0.0))) * asp;
     vec3 add = vec3(0.0);
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
@@ -79,8 +83,8 @@ void main() {
     return;
   }
   if (MODE == 4) {
-    // Ring of fire: tongues rising from a circle around POS.
-    vec2 p = (v_uv - POS) * asp;
+    // Ring of fire: tongues rising from a circle around pos().
+    vec2 p = (v_uv - pos()) * asp;
     float r = length(p);
     float ang = atan(p.y, p.x);
     float R = 0.3 * SCL * (0.5 + u_size);
@@ -92,7 +96,7 @@ void main() {
     outColor = vec4(c.rgb + framp(fl) * fl * 1.5 * GAIN * u_strength, c.a);
     return;
   }
-  vec2 rel = v_uv - POS;
+  vec2 rel = v_uv - pos();
   vec2 pa = rel * asp;
   float h = rel.y;
   float xo = pa.x;
@@ -155,7 +159,7 @@ void main() {
 }
 void main() {
   vec4 c = src(v_uv);
-  vec2 p = (v_uv - POS) * vec2(aspect(), 1.0);
+  vec2 p = (v_uv - pos()) * vec2(aspect(), 1.0);
   vec3 add = burstAt(p, 1.0, 0.0);
   if (MODE == 4) add += burstAt(p - vec2(0.52, 0.05), 0.62, 0.37);
   outColor = vec4(c.rgb + add * u_strength, c.a);
@@ -167,7 +171,7 @@ void main() {
   vec4 c = src(v_uv);
   vec2 asp = vec2(aspect(), 1.0);
   float t = u_time * (0.03 + u_speed * 0.22) * SPD;
-  vec2 q = (v_uv - POFF) * asp * (2.2 * SCL);
+  vec2 q = (v_uv - poff()) * asp * (2.2 * SCL);
   if (MODE == 16) q = rot(t * 0.8) * (q - vec2(CX, CY) * asp * 2.2 * SCL) + vec2(CX, CY) * asp * 2.2 * SCL;
   if (MODE == 4) q = rot(0.12 * sin(t * 0.6)) * q;
   vec2 drift = MODE == 4 ? vec2(t * 1.7, t * 0.12) : vec2(t * cos(DIR) * 2.0, t * 0.35);
@@ -180,7 +184,7 @@ void main() {
   else if (MODE == 2) wgt = exp(-abs(v_uv.x - u_posx) * (5.0 / SCL)) * mix(1.0, 0.4, v_uv.y);
   float m = clamp(smoothstep(0.72 - DEN * 0.36, 1.08, n + u_size * 0.22) * wgt, 0.0, 1.0) * u_strength * 0.85 * GAIN;
   if (MODE == 6) {
-    float rr = length((v_uv - POS) * asp);
+    float rr = length((v_uv - pos()) * asp);
     float ph = fract(u_time * 0.22 * SPD * (0.5 + u_speed));
     m *= exp(-abs(rr - ph * SCL * (0.85 + u_size * 0.55)) * 16.0) * (1.0 - ph) * 1.7;
   }
@@ -203,7 +207,7 @@ void main() {
   liquid: () => `void main() {
   vec4 c = src(v_uv);
   vec2 asp = vec2(aspect(), 1.0);
-  vec2 p = (v_uv - POFF) * asp;
+  vec2 p = (v_uv - poff()) * asp;
   float t = u_time * (0.25 + u_speed * 1.2) * SPD;
   vec3 lcol = vec3(0.0);
   float m = 0.0;
@@ -217,11 +221,11 @@ void main() {
   } else if (MODE == 6) {
     float wob = (fbm(vec2(v_uv.y * 6.0 - t * 1.6, SEED)) - 0.5) * 0.03;
     float stream = exp(-abs(v_uv.x - u_posx + wob) * (80.0 / SCL)) * smoothstep(u_posy - 0.03, u_posy + 0.04, v_uv.y);
-    float splash = exp(-length((v_uv - POS) * asp) * 8.0) * (0.45 + 0.55 * fbm(p * 9.0 + t * 1.4 + SEED));
+    float splash = exp(-length((v_uv - pos()) * asp) * 8.0) * (0.45 + 0.55 * fbm(p * 9.0 + t * 1.4 + SEED));
     m = clamp(stream + splash * 0.85, 0.0, 1.0);
     lcol = mix(CB, pc(), clamp(stream + splash, 0.0, 1.0)) * 1.05 + mix(pc(), vec3(1.0), 0.6) * splash * 0.5;
   } else if (MODE == 7) {
-    vec2 pp = (v_uv - POS) * asp;
+    vec2 pp = (v_uv - pos()) * asp;
     float d = length(pp);
     float n = fbm(pp * (4.0 / SCL) + vec2(t * 0.35, -t * 0.22) + SEED);
     n = fbm(pp * (4.0 / SCL) + n * 1.7 + vec2(-t * 0.2, t * 0.3) + SEED * 1.4);
@@ -249,7 +253,7 @@ void main() {
       if (MODE == 3) {
         float ph = fract(t * (0.24 + 0.2 * h2) + h1 * 7.0);
         vec2 vel = vec2((h2 - 0.5) * 1.5, 0.9 + 0.9 * h3);
-        bp = vec2(u_posx * asp.x, u_posy) - POFF * asp + vel * ph * asp.y;
+        bp = vec2(u_posx * asp.x, u_posy) - poff() * asp + vel * ph * asp.y;
         bp.y -= ph * ph * 1.15;
         br *= 1.0 - ph * 0.45;
       } else if (MODE == 2) {
@@ -295,7 +299,7 @@ void main() {
   vec2 qq = MODE == 4 ? vec2(v_uv.y, v_uv.x) : v_uv;
   float g = 0.0;
   if (MODE == 7) {
-    vec2 pp = (v_uv - POS) * vec2(aspect(), 1.0);
+    vec2 pp = (v_uv - pos()) * vec2(aspect(), 1.0);
     float r = length(pp);
     float R = 0.26 * SCL * (0.6 + u_size * 0.7);
     float disc = smoothstep(R, R * 0.8, r);
@@ -319,7 +323,7 @@ void main() {
       float bd = abs(qq.x - bx) * step(0.3, qq.y) * step(qq.y, 0.72);
       g += exp(-bd * 190.0) * 0.9 + exp(-bd * 30.0) * 0.3;
     }
-    if (MODE == 6) g += exp(-length((v_uv - POS) * vec2(aspect(), 1.0)) * 4.0) * (0.5 + 0.5 * hash11(tf * 1.71 + SEED));
+    if (MODE == 6) g += exp(-length((v_uv - pos()) * vec2(aspect(), 1.0)) * 4.0) * (0.5 + 0.5 * hash11(tf * 1.71 + SEED));
   }
   float flash = MODE == 2 ? g * 0.14 : g * 0.05;
   vec3 col = mix(pc(), vec3(1.0), 0.35);
@@ -333,7 +337,7 @@ Object.assign(FAMILIES, {
   energy: () => `void main() {
   vec4 c = src(v_uv);
   vec2 asp = vec2(aspect(), 1.0);
-  vec2 p = (v_uv - POS) * asp;
+  vec2 p = (v_uv - pos()) * asp;
   float r = length(p);
   float ang = atan(p.y, p.x);
   float t = u_time * (0.4 + u_speed * 1.6) * SPD;
@@ -400,7 +404,7 @@ Object.assign(FAMILIES, {
   if (MODE == 3 || MODE == 5) {
     for (int l = 0; l < 2; l++) {
       float fl = float(l);
-      vec2 p = (v_uv - POFF) * asp * (3.5 + fl * 2.5) / (SCL * (0.6 + u_size * 0.6));
+      vec2 p = (v_uv - poff()) * asp * (3.5 + fl * 2.5) / (SCL * (0.6 + u_size * 0.6));
       vec2 id = floor(p);
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
         vec2 cid = id + vec2(float(x), float(y));
@@ -418,7 +422,7 @@ Object.assign(FAMILIES, {
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
       float sc = (7.0 + fl * 4.0) * SCL / (0.5 + u_size);
-      vec2 p = (v_uv - POFF) * asp * sc;
+      vec2 p = (v_uv - poff()) * asp * sc;
       if (MODE == 0) p.y -= t * (0.55 + fl * 0.3);
       else if (MODE == 1) p.y += t * (0.55 + fl * 0.3);
       else if (MODE == 2) { p = rot(t * 0.14 * (fl + 1.0)) * p; p.x += t * 0.2; }
@@ -449,7 +453,7 @@ Object.assign(FAMILIES, {
   float t = u_time * (0.25 + u_speed * 1.5) * SPD;
   vec3 light = vec3(0.0);
   if (MODE == 4) {
-    vec2 p = (v_uv - POS) * asp;
+    vec2 p = (v_uv - pos()) * asp;
     float r = length(p);
     light += mix(pc(), vec3(1.0), 0.55) * exp(-r * 26.0) * (1.1 + 0.3 * sin(t * 22.0));
     for (int i = 0; i < 26; i++) {
@@ -471,7 +475,7 @@ Object.assign(FAMILIES, {
     float cyc = mix(2.6, 1.2, u_speed) / SPD;
     float b = floor(u_time / cyc);
     float age = fract(u_time / cyc);
-    vec2 ctr = vec2((0.2 + 0.6 * hash11(b * 1.71 + SEED)) * asp.x, 0.55 + 0.35 * hash11(b * 2.33 + SEED)) + POFF * asp;
+    vec2 ctr = vec2((0.2 + 0.6 * hash11(b * 1.71 + SEED)) * asp.x, 0.55 + 0.35 * hash11(b * 2.33 + SEED)) + poff() * asp;
     vec2 p = v_uv * asp;
     for (int i = 0; i < 42; i++) {
       float fi = float(i);
@@ -489,7 +493,7 @@ Object.assign(FAMILIES, {
     }
     light += pc() * exp(-age * 9.0) * exp(-length(p - ctr) * 5.0) * 0.7;
   } else if (MODE == 1) {
-    vec2 rp = rot(DIR) * ((v_uv - POFF) * asp);
+    vec2 rp = rot(DIR) * ((v_uv - poff()) * asp);
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
       vec2 p = rp * vec2(34.0 + fl * 16.0, 5.0 + fl * 3.0) / (0.6 + u_size * 0.7);
@@ -507,7 +511,7 @@ Object.assign(FAMILIES, {
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
       float sc = (9.0 + fl * 5.0) * SCL / (0.5 + u_size);
-      vec2 p = (v_uv - POFF) * asp * sc;
+      vec2 p = (v_uv - poff()) * asp * sc;
       p.y += t * (0.35 + fl * 0.2);
       p.x += sin(t * 1.2 + p.y * 0.8 + fl + SEED) * 0.35;
       vec2 id = floor(p);
@@ -523,7 +527,7 @@ Object.assign(FAMILIES, {
   } else {
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
-      vec2 p = (v_uv - POFF) * asp * (6.0 + fl * 5.0) / (0.55 + u_size * 0.6);
+      vec2 p = (v_uv - poff()) * asp * (6.0 + fl * 5.0) / (0.55 + u_size * 0.6);
       p.y -= t * (1.0 + fl * 0.4) * 1.15;
       p.x += sin(p.y * 0.8 + t + fl + SEED) * 0.25;
       vec2 id = floor(p);
@@ -550,7 +554,7 @@ Object.assign(FAMILIES, {
   vec3 add = vec3(0.0);
   float cover = 0.0;
   if (MODE == 1) {
-    vec2 rp = (v_uv - POFF) * asp;
+    vec2 rp = (v_uv - poff()) * asp;
     rp.x += v_uv.y * tan(DIR) * 0.6;
     for (int l = 0; l < 4; l++) {
       float fl = float(l);
@@ -571,7 +575,7 @@ Object.assign(FAMILIES, {
     return;
   }
   if (MODE == 3) {
-    vec2 rp = rot(DIR) * ((v_uv - POFF) * asp);
+    vec2 rp = rot(DIR) * ((v_uv - poff()) * asp);
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
       vec2 p = rp * vec2(26.0 + fl * 12.0, 7.0 + fl * 3.0) * SCL / (0.6 + u_size * 0.6);
@@ -587,7 +591,7 @@ Object.assign(FAMILIES, {
     outColor = vec4(c.rgb * (1.0 - 0.1 * u_strength) + add * u_strength * GAIN, c.a);
     return;
   }
-  vec2 rp = rot(DIR) * ((v_uv - POFF) * asp);
+  vec2 rp = rot(DIR) * ((v_uv - poff()) * asp);
   float acc = 0.0;
   for (int l = 0; l < 3; l++) {
     float fl = float(l);
@@ -647,7 +651,7 @@ void main() {
   for (int l = 0; l < 3; l++) {
     float fl = float(l);
     float sc = (11.0 - fl * 3.0) * SCL / (0.5 + u_size);
-    vec2 p = (v_uv - POFF) * asp * sc;
+    vec2 p = (v_uv - poff()) * asp * sc;
     if (MODE == 2) p.y -= t * (0.35 + fl * 0.15);
     else p.y += t * (0.7 + fl * 0.25);
     p.x += sin(t * 1.6 + p.y * 0.6 + fl * 7.0 + SEED) * 0.35;
@@ -686,7 +690,7 @@ void main() {
   light: () => `void main() {
   vec4 c = src(v_uv);
   vec2 asp = vec2(aspect(), 1.0);
-  vec2 p = (v_uv - POS) * asp;
+  vec2 p = (v_uv - pos()) * asp;
   float t = u_time * (0.25 + u_speed * 1.1) * SPD;
   vec3 add = vec3(0.0);
   if (MODE == 5) {
@@ -701,8 +705,8 @@ void main() {
     return;
   }
   if (MODE == 0) {
-    vec2 p1 = vec2(0.12 + 0.3 * sin(t * 0.9 + SEED), 0.25 + 0.2 * cos(t * 1.2)) + POFF;
-    vec2 p2 = vec2(0.88 - 0.22 * cos(t * 0.7 + SEED), 0.8 + 0.14 * sin(t * 1.6)) + POFF;
+    vec2 p1 = vec2(0.12 + 0.3 * sin(t * 0.9 + SEED), 0.25 + 0.2 * cos(t * 1.2)) + poff();
+    vec2 p2 = vec2(0.88 - 0.22 * cos(t * 0.7 + SEED), 0.8 + 0.14 * sin(t * 1.6)) + poff();
     vec3 l1 = MULTI > 0.5 ? hue2rgb(fract(0.02 + t * 0.03)) : pc();
     add += l1 * smoothstep(0.75, 0.0, distance(v_uv, p1)) * 0.85;
     add += CB * smoothstep(0.65, 0.0, distance(v_uv, p2)) * 0.7;
@@ -722,7 +726,7 @@ void main() {
     add += mix(pc(), vec3(1.0), 0.5) * exp(-length(p) * 6.0) * (0.9 + 0.2 * sin(t * 2.0));
   } else if (MODE == 2) {
     vec2 dv = vec2(cos(0.6), sin(0.6));
-    float d = dot(v_uv - POS, dv);
+    float d = dot(v_uv - pos(), dv);
     float off = fract(t * 0.45) * 2.4 - 1.2;
     float band = exp(-pow((d - off) * (7.0 - u_size * 3.0), 2.0));
     float band2 = exp(-pow((d - off + 0.16) * 14.0, 2.0)) * 0.5;
@@ -745,7 +749,7 @@ void main() {
   vec4 c = src(v_uv);
   float t = u_time * SPD;
   float ts = floor(t * (7.0 + u_speed * 16.0));
-  vec2 off = POFF * 0.5;
+  vec2 off = poff() * 0.5;
   if (MODE == 0) {
     vec2 uv = v_uv - off;
     float block = floor(uv.y * (9.0 + hash11(ts + SEED) * 22.0 * SCL));
@@ -760,7 +764,7 @@ void main() {
   }
   if (MODE == 1) {
     vec2 asp = vec2(aspect(), 1.0);
-    vec2 p = (v_uv - POFF) * asp * vec2(46.0 * SCL / (0.6 + u_size * 0.6), 26.0);
+    vec2 p = (v_uv - poff()) * asp * vec2(46.0 * SCL / (0.6 + u_size * 0.6), 26.0);
     float acc = 0.0;
     float head = 0.0;
     for (int l = 0; l < 2; l++) {
@@ -804,7 +808,7 @@ void main() {
     return;
   }
   if (MODE == 4) {
-    vec2 p = v_uv - POS;
+    vec2 p = v_uv - pos();
     p.x *= aspect();
     float r = length(p);
     float a = (1.0 - smoothstep(0.0, 0.75, r)) * sin(t * (1.2 + u_speed * 2.0)) * 0.55 * (0.3 + u_strength);
@@ -836,8 +840,8 @@ void main() {
       float h1 = hash11(fi * 1.93 + SEED);
       float h2 = hash11(fi * 3.41 + SEED);
       if (h1 > 0.2 + DEN * 0.8) continue;
-      float bx = fract(t * 0.05 * (0.7 + h2) + h1 * 7.0) * 1.25 - 0.12 + POFF.x;
-      float by = 0.55 + 0.3 * h2 + sin(t * 0.9 + fi * 1.7) * 0.02 + POFF.y;
+      float bx = fract(t * 0.05 * (0.7 + h2) + h1 * 7.0) * 1.25 - 0.12 + poff().x;
+      float by = 0.55 + 0.3 * h2 + sin(t * 0.9 + fi * 1.7) * 0.02 + poff().y;
       vec2 q = (v_uv - vec2(bx, by)) * asp * (13.0 / SCL) * (0.7 + u_size * 0.5);
       float flap = sin(t * 6.0 + h1 * 20.0) * 0.4;
       float wing = abs(q.y + flap * abs(q.x) - abs(q.x) * 0.55);
@@ -851,7 +855,7 @@ void main() {
     vec3 light = vec3(0.0);
     for (int l = 0; l < 3; l++) {
       float fl = float(l);
-      vec2 p = (v_uv - POFF) * asp * (14.0 + fl * 9.0) * SCL / (0.5 + u_size);
+      vec2 p = (v_uv - poff()) * asp * (14.0 + fl * 9.0) * SCL / (0.5 + u_size);
       p.y += t * (0.22 + fl * 0.1);
       p.x -= t * (0.3 + fl * 0.12) + sin(p.y * 0.8 + t + fl + SEED) * 0.2;
       vec2 id = floor(p);
@@ -868,7 +872,7 @@ void main() {
   for (int l = 0; l < 3; l++) {
     float fl = float(l);
     float sc = (8.5 - fl * 2.2) * SCL / (0.5 + u_size);
-    vec2 p = (v_uv - POFF) * asp * sc;
+    vec2 p = (v_uv - poff()) * asp * sc;
     p.y += t * (0.5 + fl * 0.22);
     p.x += sin(t * (1.1 + fl * 0.3) + p.y * 0.55 + SEED) * (MODE == 3 ? 0.55 : 0.3);
     vec2 id = floor(p);
@@ -905,7 +909,7 @@ void main() {
   vec2 asp = vec2(aspect(), 1.0);
   float t = u_time * (0.25 + u_speed * 1.2) * SPD;
   if (MODE == 1) {
-    vec2 p = (v_uv - POFF) * asp * (3.0 * SCL);
+    vec2 p = (v_uv - poff()) * asp * (3.0 * SCL);
     float n = fbm(p + vec2(t * 0.35, -t * 0.22) + SEED);
     float n2 = fbm(p * 1.7 - vec2(t * 0.28, t * 0.18) + SEED * 2.1);
     float ca = pow(clamp(1.0 - abs(n + n2 - 1.0), 0.0, 1.0), 5.0);
@@ -919,7 +923,7 @@ void main() {
   for (int l = 0; l < 3; l++) {
     float fl = float(l);
     float sc = (MODE == 2 ? 16.0 - fl * 4.0 : 8.0 - fl * 2.0) * SCL / (0.5 + u_size);
-    vec2 p = (v_uv - POFF) * asp * sc;
+    vec2 p = (v_uv - poff()) * asp * sc;
     p.y -= t * (MODE == 2 ? 1.1 + fl * 0.4 : 0.5 + fl * 0.22) * (MODE == 4 ? 0.35 : 1.0);
     p.x += sin(p.y * 0.9 + t * 1.4 + fl * 5.0 + SEED) * 0.16;
     vec2 id = floor(p);
@@ -960,7 +964,7 @@ void main() {
 void main() {
   vec4 c = src(v_uv);
   vec2 asp = vec2(aspect(), 1.0);
-  vec2 p = (v_uv - POS) * asp;
+  vec2 p = (v_uv - pos()) * asp;
   float r = length(p);
   if (MODE == 5) {
     float cyc = mix(2.8, 1.3, u_speed) / SPD;
