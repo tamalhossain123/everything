@@ -1,6 +1,10 @@
 // The VFX pack: catalog shape, shader/param sync, search, application and
 // the VFX tab (between Effects and Filters, hidden from the Effects tab).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { VFX, VFX_CATEGORIES, VFX_PARAMS, isVfxEffect, matchesVfx } from '../src/model/vfx.js';
 import { EFFECTS, EFFECT_CATEGORIES } from '../src/model/catalog.js';
 import { effectDefaults, normalizeEffectParams, effectUniforms } from '../src/model/effect-params.js';
@@ -218,4 +222,84 @@ describe('vfx tab', () => {
     fx.dispose();
     fx.el.remove();
   });
+});
+
+// Regression: the first VFX build declared `vec2 POS = vec2(u_posx, u_posy);`
+// at global scope. GLSL ES only allows constant expressions as global
+// initializers, so every VFX fragment shader failed to compile in WebGL;
+// the engine caught the error and silently skipped the effect, so VFX
+// rendered nothing in the player and in tile previews while every
+// structural test passed. These tests assemble each shader exactly as the
+// engine does (effectShader = FX_HEAD + FX_LIB + body) and check the real
+// failure modes.
+describe('vfx shader compilability', () => {
+  const strip = (src) => src.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  /** Top-level (brace-depth 0) statements of an assembled shader source. */
+  const topLevel = (src) => {
+    const out = [];
+    let depth = 0;
+    let buf = '';
+    for (const ch of strip(src)) {
+      if (ch === '{') { if (depth === 0) buf = ''; depth++; continue; }
+      if (ch === '}') { depth--; continue; }
+      if (depth !== 0) continue;
+      if (ch === ';') { if (buf.trim()) out.push(buf.trim()); buf = ''; continue; }
+      buf += ch;
+    }
+    return out;
+  };
+
+  it('never initializes a global from a non-constant expression', () => {
+    for (const v of VFX) {
+      const src = effectShader(v.id);
+      const uniforms = new Set([...src.matchAll(/\buniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]));
+      const consts = new Set();
+      for (const stmt of topLevel(src)) {
+        const decl = stmt.match(/^(const\s+)?(?:vec[234]|mat[234]|float|int|bool)\s+(\w+)\s*(?:=\s*([\s\S]*))?$/);
+        if (!decl) continue;
+        const [, isConst, name, init] = decl;
+        if (isConst) { consts.add(name); continue; }
+        if (init == null) continue;
+        // A non-const global initializer must be a constant expression:
+        // literals and previously declared consts only. Referencing a
+        // uniform (the original bug) or any other identifier is invalid.
+        const idents = (init.match(/[A-Za-z_]\w*/g) || []).filter(
+          (i) => !['vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'mat2', 'mat3', 'mat4', 'float', 'int', 'bool'].includes(i),
+        );
+        for (const ident of idents) {
+          expect(consts.has(ident), `${v.id}: global ${name} initialized from non-constant '${ident}'`).toBe(true);
+          expect(uniforms.has(ident), `${v.id}: global ${name} initialized from uniform '${ident}'`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('declares no uniform twice in the assembled source', () => {
+    for (const v of VFX) {
+      const src = strip(effectShader(v.id));
+      const names = [...src.matchAll(/\buniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]);
+      expect(dupes(names), v.id).toEqual([]);
+    }
+  });
+
+  const hasValidator = spawnSync('glslangValidator', ['--version'], { encoding: 'utf8' }).status === 0;
+  it.runIf(hasValidator)('compiles every VFX shader with glslangValidator (GLSL ES 3.00)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vfx-glsl-'));
+    const failures = [];
+    try {
+      for (const v of VFX) {
+        const file = join(dir, `${v.id}.frag`);
+        writeFileSync(file, effectShader(v.id));
+        try {
+          execFileSync('glslangValidator', ['-S', 'frag', file], { encoding: 'utf8' });
+        } catch (err) {
+          failures.push(`${v.id}: ${String(err.stdout || err.message).split('\n').slice(0, 3).join(' ')}`);
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(failures).toEqual([]);
+  }, 180_000);
 });
