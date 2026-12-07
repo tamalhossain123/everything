@@ -48,7 +48,8 @@ describe('look catalog', () => {
     for (const e of EFFECTS) {
       const defs = effectParamDefs(e.id);
       expect(defs.length, e.id).toBeGreaterThanOrEqual(1);
-      expect(defs.length, e.id).toBeLessThanOrEqual(5);
+      // VFX items carry six: strength, speed, color, size and Position X/Y.
+      expect(defs.length, e.id).toBeLessThanOrEqual(6);
       expect(dupes(defs.map((d) => d.key)), e.id).toEqual([]);
       for (const d of defs) {
         expect(d.label, `${e.id}.${d.key}`).toBeTruthy();

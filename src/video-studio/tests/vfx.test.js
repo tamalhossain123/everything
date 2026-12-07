@@ -18,9 +18,9 @@ const ids = (list) => list.map((x) => x.id);
 const dupes = (list) => list.filter((x, i) => list.indexOf(x) !== i);
 
 describe('vfx catalog', () => {
-  it('lands in the 200-300 range Tamal asked for, with unique vfx- ids', () => {
-    expect(VFX.length).toBeGreaterThanOrEqual(200);
-    expect(VFX.length).toBeLessThanOrEqual(300);
+  it('lands in the expanded range Tamal asked for, with unique vfx- ids', () => {
+    expect(VFX.length).toBeGreaterThanOrEqual(380);
+    expect(VFX.length).toBeLessThanOrEqual(430);
     expect(dupes(ids(VFX))).toEqual([]);
     for (const v of VFX) expect(v.id.startsWith('vfx-'), v.id).toBe(true);
     for (const v of VFX) expect(v.label.trim().length, v.id).toBeGreaterThan(0);
@@ -31,7 +31,7 @@ describe('vfx catalog', () => {
     for (const v of VFX) expect(known.has(v.cat), `${v.id} in ${v.cat}`).toBe(true);
     for (const c of VFX_CATEGORIES) {
       const n = VFX.filter((v) => v.cat === c.id).length;
-      expect(n, `category ${c.id}`).toBeGreaterThanOrEqual(10);
+      expect(n, `category ${c.id}`).toBeGreaterThanOrEqual(25);
     }
   });
 
@@ -64,7 +64,7 @@ describe('vfx catalog', () => {
   it('keeps strength, speed, color and size editable with sane defaults', () => {
     for (const v of VFX) {
       const d = effectDefaults(v.id);
-      expect(Object.keys(d).sort(), v.id).toEqual(['color', 'size', 'speed', 'strength']);
+      expect(Object.keys(d).sort(), v.id).toEqual(['color', 'posx', 'posy', 'size', 'speed', 'strength']);
       expect(d.color).toBe(v.col);
       const u = Object.fromEntries(effectUniforms(v.id, d));
       expect(u.u_color).toHaveLength(3);
@@ -73,6 +73,32 @@ describe('vfx catalog', () => {
       expect(clamped.strength).toBe(100);
       expect(clamped.size).toBe(0);
       expect(clamped.color).toBe(v.col);
+    }
+  });
+
+  it('gives every item Position X/Y defaulting to its baked center, used by its shader', () => {
+    // The Y anchor a family is baked with (see posYDef in model/vfx.js).
+    const yDef = (v) => {
+      if (v.fam === 'flame') return 0;
+      if (v.fam === 'liquid' && (v.mode ?? 0) === 3) return 4;
+      if (v.fam === 'confetti' && (v.mode ?? 0) === 1) return 3;
+      if (v.fam === 'bolt' && (v.mode ?? 0) === 6) return 2;
+      return Math.round((v.cy ?? 0.5) * 100);
+    };
+    for (const v of VFX) {
+      const d = effectDefaults(v.id);
+      expect(d.posx, v.id).toBe(Math.round((v.cx ?? 0.5) * 100));
+      expect(d.posy, v.id).toBe(yDef(v));
+      const u = Object.fromEntries(effectUniforms(v.id, d));
+      expect(u.u_posx, v.id).toBeCloseTo(d.posx / 100);
+      expect(u.u_posy, v.id).toBeCloseTo(d.posy / 100);
+      const body = EFFECT_SHADERS[v.id];
+      expect(body.includes('u_posx'), v.id).toBe(true);
+      expect(body.includes('u_posy'), v.id).toBe(true);
+      // Moving the sliders is stored like any other param.
+      const moved = normalizeEffectParams(v.id, { posx: 12, posy: 88 });
+      expect(moved.posx).toBe(12);
+      expect(moved.posy).toBe(88);
     }
   });
 });
@@ -84,6 +110,18 @@ describe('vfx search', () => {
       expect(hits.length, word).toBeGreaterThanOrEqual(15);
       expect(hits.some((v) => v.cat === cat), word).toBe(true);
     }
+  });
+
+  it('finds the expansion items by their natural words', () => {
+    const muzzle = VFX.filter((v) => matchesVfx(v, 'muzzle'));
+    expect(muzzle.length).toBeGreaterThanOrEqual(4);
+    expect(muzzle.every((v) => v.cat === 'light')).toBe(true);
+    expect(matchesVfx(VFX.find((v) => v.id === 'vfx-fire-tornado'), 'tornado')).toBe(true);
+    expect(matchesVfx(VFX.find((v) => v.id === 'vfx-fire-candle'), 'candle')).toBe(true);
+    expect(matchesVfx(VFX.find((v) => v.id === 'vfx-nature-birds'), 'birds')).toBe(true);
+    const sparklers = VFX.filter((v) => matchesVfx(v, 'sparkler'));
+    expect(sparklers.length).toBeGreaterThanOrEqual(3);
+    expect(matchesVfx(VFX.find((v) => v.id === 'vfx-liquid-inkwater'), 'ink water')).toBe(true);
   });
 
   it('narrows with several words and misses unrelated looks', () => {
