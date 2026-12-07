@@ -5,6 +5,7 @@
  */
 import { FX_LIB, TR_LIB, EXTRA_EFFECT_SHADERS, EXTRA_TRANSITION_SHADERS } from './effects-extra.js';
 import { BODY_EFFECT_SHADERS } from './body-effects.js';
+import { VFX_SHADERS } from './vfx-shaders.js';
 
 export const QUAD_VS = `#version 300 es
 in vec2 a_pos;
@@ -733,6 +734,7 @@ export const EFFECT_SHADERS = {
   'split-screen': `void main() { vec2 uv = v_uv; float n = u_strength > 0.66 ? 4.0 : u_strength > 0.33 ? 3.0 : 2.0; uv.x = fract(uv.x * n); uv.x = (uv.x - 0.5) / n * 1.0 + 0.5; outColor = src(vec2(uv.x * 1.0, v_uv.y)); }`,
   letterbox: `void main() { vec4 c = src(v_uv); float bar = 0.06 + u_strength * 0.1; float m = step(bar, v_uv.y) * step(v_uv.y, 1.0 - bar); outColor = vec4(c.rgb * m, mix(1.0, c.a, m)); }`,
   ...EXTRA_EFFECT_SHADERS,
+  ...VFX_SHADERS,
   ...BODY_EFFECT_SHADERS,
 };
 
