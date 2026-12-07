@@ -16,7 +16,7 @@
 
 /** Panel categories, in tab order. `keys` are extra search words. */
 export const VFX_CATEGORIES = [
-  { id: 'fire', label: 'Fire & Flames', keys: 'fire flame flames burn burning inferno blaze heat' },
+  { id: 'fire', label: 'Fire & Flames', keys: 'fire flame flames burn burning inferno blaze heat tornado candle ring jet wildfire' },
   { id: 'explosion', label: 'Explosions', keys: 'explosion blast bomb burst nuke impact explosion' },
   { id: 'smoke', label: 'Smoke & Fog', keys: 'smoke fog mist steam haze cloud vapor' },
   { id: 'colorsmoke', label: 'Color Smoke', keys: 'smoke color colorful coloured rainbow fog neon' },
@@ -27,9 +27,9 @@ export const VFX_CATEGORIES = [
   { id: 'embers', label: 'Embers & Sparks', keys: 'embers sparks fireworks ash fire fly' },
   { id: 'weather', label: 'Rain & Snow', keys: 'rain snow storm weather hail blizzard thunder' },
   { id: 'celebration', label: 'Celebration', keys: 'confetti party celebration balloons birthday wedding streamer' },
-  { id: 'light', label: 'Light & Flare', keys: 'light leak flare glow rays sun lens beam' },
+  { id: 'light', label: 'Light & Flare', keys: 'light leak flare glow rays sun lens beam muzzle flash gun' },
   { id: 'glitch', label: 'Glitch & Digital', keys: 'glitch digital hologram pixel cyber matrix data' },
-  { id: 'nature', label: 'Nature', keys: 'nature leaves petals flowers autumn spring feathers pollen' },
+  { id: 'nature', label: 'Nature', keys: 'nature leaves petals flowers autumn spring feathers pollen birds flock' },
   { id: 'bubbles', label: 'Bubbles & Water', keys: 'bubbles water underwater foam soap ocean fizz' },
   { id: 'shockwave', label: 'Shockwaves', keys: 'shockwave rings pulse sonar impact wave ring' },
 ];
@@ -332,6 +332,204 @@ export const VFX = [
     ['neon', 'Neon Rings', { col: '#39ffb0', col2: '#0f8f6a', mode: 2, gain: 1.2 }],
     ['quake', 'Quake Rings', { col: '#ff9440', col2: '#8f3c08', mode: 3, gain: 1.1 }],
   ]),
+  // ---- Expansion pack: professional variants Tamal asked for -------------
+  ...pack('fire', 'flame', [
+    ['tornado', 'Fire Tornado', { col: '#ff7a26', col2: '#c20f0f', mode: 1, spd: 1.2 }],
+    ['candle', 'Candle Flame', { col: '#ffc46a', col2: '#ff7a26', mode: 3, scl: 0.5, den: 0.4, spd: 0.6 }],
+    ['candle-gold', 'Golden Candle', { col: '#ffd98a', col2: '#e09a2a', mode: 3, scl: 0.4, spd: 0.5 }],
+    ['jet', 'Flame Jet', { col: '#ff8a2a', col2: '#d92626', mode: 2, gain: 1.2, cx: 0.06, cy: 0.5 }],
+    ['jet-blue', 'Blue Gas Jet', { col: '#57b6ff', col2: '#2745e0', mode: 2, cx: 0.06, cy: 0.5, scl: 0.8 }],
+    ['jet-left', 'Flame Jet Left', { col: '#ff8a2a', col2: '#d92626', mode: 7, gain: 1.2, cx: 0.94, cy: 0.5 }],
+    ['ring', 'Ring of Fire', { col: '#ff9440', col2: '#c23c08', mode: 4 }],
+    ['fire-rain', 'Fire Rain', { col: '#ffa03c', col2: '#e64d12', mode: 5, den: 0.8 }],
+    ['wildfire', 'Wildfire Line', { col: '#ff6a1a', col2: '#8f0f0f', scl: 3.2, spd: 0.6, gain: 1.05 }],
+    ['cinematic', 'Cinematic Slow Flame', { col: '#ff8a3c', col2: '#b33c08', spd: 0.3, scl: 1.25, gain: 1.1 }],
+    ['dragon', 'Dragon Breath', { col: '#ffb347', col2: '#e63312', mode: 2, scl: 1.6, gain: 1.4, cx: 0.05, cy: 0.55 }],
+    ['phoenix', 'Phoenix Flames', { col: '#ff5fc8', col2: '#7a1fd6', scl: 1.3, spd: 1.2, gain: 1.15 }],
+  ]),
+  ...pack('explosion', 'blast', [
+    ['airburst', 'Air Burst', { col: '#ffd9a0', col2: '#ff8a2a', mode: 5 }],
+    ['cartoon', 'Cartoon Boom', { col: '#ffd23c', col2: '#ff4f2e', mode: 6 }],
+    ['dustblast', 'Dust Blast', { col: '#c9a06a', col2: '#7a5c34', mode: 7 }],
+    ['sparkburst', 'Spark Explosion', { col: '#ffe9a8', col2: '#ff8a2a', mode: 8, den: 0.9 }],
+    ['shockblast', 'Shockwave Blast', { col: '#fff6e0', col2: '#ffb84d', mode: 1, scl: 1.3 }],
+    ['barrage', 'Barrage Blast', { col: '#ff8a2a', col2: '#c20f0f', mode: 4, spd: 1.6, scl: 0.8 }],
+    ['underwater', 'Underwater Blast', { col: '#57c8ff', col2: '#0f4fa0' }],
+    ['toxicring', 'Toxic Ring Blast', { col: '#9dff57', col2: '#1f9e2a', mode: 1 }],
+    ['mini', 'Mini Pop Blast', { col: '#ffb347', col2: '#e64d12', scl: 0.4, spd: 1.8 }],
+    ['solar', 'Solar Blast', { col: '#fff3d6', col2: '#ff9440', gain: 1.5, scl: 1.4, spd: 0.5 }],
+  ]),
+  ...pack('smoke', 'smoke', [
+    ['rolling', 'Rolling Smoke', { col: '#c9ced4', col2: '#878e98', mode: 4 }],
+    ['dustcloud', 'Dust Cloud', { col: '#d8b98a', col2: '#a8845a', den: 0.8 }],
+    ['ring', 'Smoke Ring', { col: '#dfe6ec', col2: '#aab6c2', mode: 6 }],
+    ['puffs', 'Smoke Puffs', { col: '#e2e6ea', col2: '#b4bac2', mode: 2, scl: 0.9, den: 0.7 }],
+    ['thick', 'Thick Smoke', { col: '#8a929c', col2: '#565e68', den: 0.95, gain: 1.2 }],
+    ['wisps', 'Smoke Wisps', { col: '#eef1f4', col2: '#c9d1d9', mode: 2, scl: 0.3, den: 0.35, gain: 0.7 }],
+    ['volcano', 'Volcano Smoke', { col: '#6a645c', col2: '#3a3630', mode: 2, scl: 1.4, den: 0.9 }],
+    ['fogfloor', 'Floor Fog Sheet', { col: '#eef2f6', col2: '#c4cdd6', mode: 1, den: 0.95 }],
+    ['smokebomb', 'Smoke Bomb', { col: '#b9c2cc', col2: '#7d8794', mode: 4, spd: 1.5 }],
+    ['hazewarm', 'Warm Haze', { col: '#e8d8c0', col2: '#bfae8e', gain: 0.6 }],
+  ]),
+  ...pack('colorsmoke', 'smoke', [
+    ['crimson', 'Crimson Smoke', { col: '#ff3f5f', col2: '#8f0f2e', mode: 10 }],
+    ['emerald', 'Emerald Smoke', { col: '#3fe07a', col2: '#0f6e3c', mode: 10 }],
+    ['amber', 'Amber Smoke', { col: '#ffb52e', col2: '#a86a08', mode: 10 }],
+    ['ice', 'Ice Blue Smoke', { col: '#a8e6ff', col2: '#2a6fe0', mode: 10 }],
+    ['rose', 'Rose Smoke', { col: '#ff7a9a', col2: '#a11244', mode: 10 }],
+    ['lime', 'Lime Smoke', { col: '#c6ff3c', col2: '#4d8f0f', mode: 10 }],
+    ['peach', 'Peach Smoke', { col: '#ffc49a', col2: '#e07a4d', mode: 10, gain: 0.85 }],
+    ['indigo', 'Indigo Smoke', { col: '#5f6bff', col2: '#1c1f8f', mode: 10 }],
+    ['duowarm', 'Warm Duo Smoke', { col: '#ffd23c', col2: '#e63c6e', mode: 15 }],
+    ['swirlcyan', 'Cyan Swirl Smoke', { col: '#3fd8ff', col2: '#7a1fd6', mode: 16 }],
+  ]),
+  ...pack('liquid', 'liquid', [
+    ['splash-up', 'Splash Up', { col: '#35c4ff', col2: '#0f3fd0', mode: 3, scl: 1.3 }],
+    ['milk-splash', 'Milk Splash', { col: '#f7f2e8', col2: '#d8cdb4', mode: 3 }],
+    ['wave', 'Ocean Wave', { col: '#2a9fd8', col2: '#0f4f8f', mode: 5 }],
+    ['wave-lava', 'Lava Wave', { col: '#ff6a26', col2: '#8f0f0f', mode: 5, spd: 0.6 }],
+    ['pour', 'Pouring Stream', { col: '#57c8ff', col2: '#0f5fb0', mode: 6 }],
+    ['pour-honey', 'Honey Pour', { col: '#ffb52e', col2: '#a86a08', mode: 6, spd: 0.5 }],
+    ['inkwater', 'Ink in Water', { col: '#3a4a6b', col2: '#0a0f1e', mode: 7 }],
+    ['inkpink', 'Pink Ink Cloud', { col: '#ff7ad9', col2: '#7a1f8f', mode: 7 }],
+    ['droplets', 'Droplet Blobs', { col: '#a8e6ff', col2: '#3f8fd0', mode: 0, scl: 0.5, den: 0.9, spd: 1.3 }],
+    ['choco', 'Chocolate Drips', { col: '#6b3a1f', col2: '#2e1608', mode: 2, spd: 0.6 }],
+  ]),
+  ...pack('lightning', 'bolt', [
+    ['storm-strikes', 'Storm Strikes', { col: '#cfe8ff', col2: '#7ab0ff', mode: 8 }],
+    ['plasma-ball', 'Plasma Ball', { col: '#9ae6ff', col2: '#2a4fe6', mode: 7 }],
+    ['plasma-ball-violet', 'Violet Plasma Ball', { col: '#d09aff', col2: '#6a1fe0', mode: 7 }],
+    ['arc-duo', 'Twin Arc', { col: '#a8ffc9', col2: '#1fa05a', mode: 3, scl: 0.9 }],
+    ['bolt-thin', 'Thin Bolt', { col: '#ffffff', col2: '#a8c8ff', scl: 0.55 }],
+    ['bolt-mega', 'Mega Bolt', { col: '#eaf4ff', col2: '#5f9ae0', scl: 2.0, gain: 1.3 }],
+    ['strike-left', 'Strike Left', { col: '#cfe8ff', col2: '#7ab0ff', cx: 0.18 }],
+    ['strike-right', 'Strike Right', { col: '#cfe8ff', col2: '#7ab0ff', cx: 0.82 }],
+    ['web-red', 'Red Storm Web', { col: '#ff9a8a', col2: '#e01f1f', mode: 2 }],
+    ['ground-blue', 'Blue Ground Strike', { col: '#a8d4ff', col2: '#2a6fe0', mode: 6 }],
+  ]),
+  ...pack('energy', 'energy', [
+    ['runes', 'Runes Circle', { col: '#ffd76a', col2: '#ff8a2a', mode: 6 }],
+    ['runes-arcane', 'Arcane Runes', { col: '#b46bff', col2: '#4a12c9', mode: 6 }],
+    ['wave', 'Energy Wave', { col: '#3fd8ff', col2: '#1f5fe0', mode: 7 }],
+    ['wave-fire', 'Fire Energy Wave', { col: '#ff9440', col2: '#c23c08', mode: 7 }],
+    ['aura', 'Golden Aura', { col: '#ffd23c', col2: '#ff8a2a', mode: 5, scl: 1.3 }],
+    ['orb-mega', 'Mega Orb', { col: '#6bb8ff', col2: '#1f2fe0', mode: 2, scl: 1.6, gain: 1.3 }],
+    ['portal-red', 'Crimson Portal', { col: '#ff5f5f', col2: '#8f0f2e', mode: 1 }],
+    ['rings-rapid', 'Rapid Rings', { col: '#57ffd2', col2: '#12a87e', mode: 3, spd: 1.8 }],
+    ['beam-red', 'Crimson Beam', { col: '#ff8a7a', col2: '#e01f1f', mode: 4 }],
+    ['star-mega', 'Mega Star Burst', { col: '#ffffff', col2: '#ffd23c', mode: 0, scl: 1.8, gain: 1.25 }],
+  ]),
+  ...pack('particles', 'particles', [
+    ['rosedust', 'Rose Dust', { col: '#ff9ad5', col2: '#c22a7a', mode: 0 }],
+    ['icedust', 'Ice Dust', { col: '#dff4ff', col2: '#8ab8e8', mode: 1 }],
+    ['mint', 'Mint Sparkles', { col: '#8affd1', col2: '#1fa87e', mode: 4 }],
+    ['copper', 'Copper Dust', { col: '#ffab7a', col2: '#a85a2a', mode: 2 }],
+    ['pearl', 'Pearl Orbs', { col: '#f2e9ff', col2: '#c9a8e8', mode: 3, gain: 1.1 }],
+    ['sapphire', 'Sapphire Dust', { col: '#6bb8ff', col2: '#1f3fa0', mode: 0 }],
+    ['champagne', 'Champagne Sparkles', { col: '#ffe9a8', col2: '#e0b95c', mode: 4, den: 0.85 }],
+    ['lime', 'Lime Motes', { col: '#c6ff6a', col2: '#6aa80f', mode: 2 }],
+    ['dreamfall', 'Dream Fall', { col: '#e8d8ff', col2: '#9a7ae0', mode: 1, gain: 0.85 }],
+    ['twinkle-soft', 'Soft Twinkle', { col: '#ffffff', col2: '#ffe9f2', mode: 4, gain: 0.7, scl: 1.4 }],
+  ]),
+  ...pack('embers', 'embers', [
+    ['sparkler', 'Sparkler Burst', { col: '#ffe9a8', col2: '#ffb52e', mode: 4 }],
+    ['sparkler-pink', 'Pink Sparkler', { col: '#ffb7d1', col2: '#ff7aa8', mode: 4 }],
+    ['sparkler-blue', 'Blue Sparkler', { col: '#a8d4ff', col2: '#3f8fd0', mode: 4 }],
+    ['firework-blue', 'Blue Fireworks', { col: '#6bb8ff', col2: '#2a6fe0', mode: 2 }],
+    ['firework-green', 'Green Fireworks', { col: '#5cff9a', col2: '#0f8f4d', mode: 2 }],
+    ['firework-white', 'White Fireworks', { col: '#ffffff', col2: '#d8ecff', mode: 2 }],
+    ['sparks-side', 'Side Sparks', { col: '#ffffff', col2: '#ffb52e', mode: 1, dir: 90 }],
+    ['ember-fall', 'Ember Fall', { col: '#ff9440', col2: '#b33c08', mode: 3 }],
+    ['grinder', 'Grinder Sparks', { col: '#ffd76a', col2: '#ff8a2a', mode: 1, den: 0.95, spd: 2.0 }],
+    ['fountain', 'Spark Fountain', { col: '#ffd23c', col2: '#ff8a2a', mode: 0, den: 0.95, spd: 1.8, scl: 0.7 }],
+  ]),
+  ...pack('weather', 'weather', [
+    ['slant-left', 'Rain Slant Left', { col: '#bcd8f2', col2: '#7aa8d8', mode: 0, dir: -25 }],
+    ['slant-hard', 'Hard Slant Rain', { col: '#a8c8e8', col2: '#6a94c0', mode: 0, dir: 40, den: 0.85 }],
+    ['storm-rain', 'Storm Rain', { col: '#9ab8dd', col2: '#5f7ea8', mode: 2, den: 0.7 }],
+    ['rain-calm', 'Calm Rain', { col: '#cfe2f4', col2: '#9ab8d8', mode: 0, den: 0.5, spd: 0.7 }],
+    ['snow-drift', 'Snow Drift', { col: '#ffffff', col2: '#d8ecff', mode: 1, dir: 45, den: 0.7 }],
+    ['snow-night', 'Night Snow', { col: '#aebfd4', col2: '#6a7e9c', mode: 1, gain: 0.7 }],
+    ['hail-light', 'Light Hail', { col: '#dff2ff', col2: '#9ac4e8', mode: 3, den: 0.5 }],
+    ['sleet-storm', 'Sleet Storm', { col: '#cfe0ee', col2: '#8aa4bc', mode: 3, den: 0.9, spd: 1.8 }],
+    ['rain-sheet', 'Rain Sheet', { col: '#a8c8e8', col2: '#6a94c0', mode: 0, scl: 2.0, den: 0.8 }],
+    ['blizzard-night', 'Night Blizzard', { col: '#aebfd4', col2: '#546a86', mode: 1, gain: 0.65, den: 0.85 }],
+  ]),
+  ...pack('celebration', 'confetti', [
+    ['confetti-rain', 'Confetti Rain', { col: '#ffd23f', col2: '#3fd8ff', mode: 0, multi: 1, den: 0.9 }],
+    ['confetti-slow', 'Slow Confetti', { col: '#ffc4dd', col2: '#ffd23c', mode: 0, multi: 1, spd: 0.5 }],
+    ['streamers-gold', 'Golden Streamers', { col: '#ffd23c', col2: '#e09a2a', mode: 3 }],
+    ['balloons-pastel', 'Pastel Balloons', { col: '#ffc4dd', col2: '#a8e6cf', mode: 2, multi: 1 }],
+    ['cannon-gold', 'Golden Cannon', { col: '#ffd23c', col2: '#ff8a2a', mode: 1 }],
+    ['glitter-rain', 'Glitter Rain', { col: '#ffe9a8', col2: '#ffd76a', mode: 0, scl: 0.4, den: 0.95 }],
+  ]),
+  ...pack('celebration', 'embers', [
+    ['fireworks-show', 'Fireworks Show', { col: '#ffffff', col2: '#ffd23c', mode: 2, multi: 1 }],
+    ['fireworks-grand', 'Grand Fireworks', { col: '#ffd23c', col2: '#ff4f6e', mode: 2, scl: 1.5 }],
+    ['sparkler-party', 'Party Sparkler', { col: '#ffe9a8', col2: '#ffb52e', mode: 4 }],
+    ['sparkler-rainbow', 'Rainbow Sparkler', { col: '#ffffff', col2: '#ffd23c', mode: 4, multi: 1 }],
+  ]),
+  ...pack('light', 'light', [
+    ['muzzle', 'Muzzle Flash', { col: '#ffd9a0', col2: '#ff8a2a', mode: 5 }],
+    ['muzzle-blue', 'Blue Muzzle Flash', { col: '#a8d4ff', col2: '#2a6fe0', mode: 5 }],
+    ['muzzle-star', 'Star Muzzle Flash', { col: '#fff3d6', col2: '#ffb84d', mode: 5, scl: 1.4 }],
+    ['muzzle-mini', 'Mini Muzzle Flash', { col: '#ffd9a0', col2: '#ff9440', mode: 5, scl: 0.6 }],
+    ['flare-red', 'Red Flare', { col: '#ff9a8a', col2: '#e03c1f', mode: 1 }],
+    ['flare-green', 'Emerald Flare', { col: '#a8ffc9', col2: '#1fa05a', mode: 1 }],
+    ['leak-film', 'Film Burn Leak', { col: '#ffb52e', col2: '#e64d12', mode: 0, gain: 1.2 }],
+    ['sweep-blue', 'Blue Sweep', { col: '#a8d4ff', col2: '#3f8fd0', mode: 2 }],
+    ['rays-center', 'Center God Rays', { col: '#fff2b0', col2: '#ffd76a', mode: 3, cx: 0.5, cy: 0.95 }],
+    ['strobe-hard', 'Hard Strobe', { col: '#ffffff', col2: '#ffe9c4', mode: 4, spd: 2.4, gain: 1.1 }],
+  ]),
+  ...pack('glitch', 'glitchfx', [
+    ['soft', 'Soft Glitch', { col: '#ff3f5f', col2: '#2a6fe0', mode: 0, gain: 0.7 }],
+    ['hard', 'Hard Glitch', { col: '#ff3f3f', col2: '#3f6fff', mode: 0, gain: 1.5, den: 0.9 }],
+    ['matrix', 'Matrix Rain', { col: '#2eff5a', col2: '#0a6e2a', mode: 1, den: 0.95, scl: 0.8 }],
+    ['holo-blue', 'Blue Hologram', { col: '#6be8ff', col2: '#1f5fb0', mode: 2 }],
+    ['smear-red', 'Red Data Smear', { col: '#ff5f5f', col2: '#8f0f2e', mode: 3 }],
+    ['vortex-soft', 'Soft Vortex Glitch', { col: '#3fd8c9', col2: '#0f5c8f', mode: 4, gain: 0.7 }],
+    ['static-color', 'Color Static', { col: '#ff8ab8', col2: '#5ff2ff', mode: 5, multi: 1 }],
+    ['scan-blue', 'Blue Scanlines', { col: '#a8e6ff', col2: '#2a6fe0', mode: 2, spd: 1.2 }],
+    ['blocks-mini', 'Mini Blocks', { col: '#ffd23c', col2: '#3fd8ff', mode: 0, scl: 0.8 }],
+    ['tear-soft', 'Gentle Tear', { col: '#b46bff', col2: '#2a6fe0', mode: 0, den: 0.4 }],
+  ]),
+  ...pack('nature', 'nature', [
+    ['birds', 'Bird Flock', { col: '#2e3440', col2: '#11151c', mode: 4 }],
+    ['birds-dusk', 'Birds at Dusk', { col: '#3a2e3f', col2: '#1c1424', mode: 4 }],
+    ['birds-white', 'White Birds', { col: '#f2f0ea', col2: '#cfc9bc', mode: 4 }],
+    ['leaves-gold', 'Golden Leaves', { col: '#e0a52e', col2: '#b06a12', mode: 0 }],
+    ['petals-purple', 'Purple Petals', { col: '#b49ae6', col2: '#7a5cc9', mode: 1 }],
+    ['pollen-white', 'White Pollen', { col: '#ffffff', col2: '#e8e4d8', mode: 2 }],
+    ['feathers-grey', 'Grey Feathers', { col: '#c9ced4', col2: '#8a929c', mode: 3, spd: 0.6 }],
+    ['sakura-storm', 'Sakura Storm', { col: '#ffb7d1', col2: '#ff7aa8', mode: 1, den: 0.95, spd: 1.4 }],
+    ['maple-storm', 'Maple Storm', { col: '#d94f1e', col2: '#8f2408', mode: 0, den: 0.9 }],
+    ['seeds-drift', 'Seed Drift', { col: '#ffffff', col2: '#e8e4d8', mode: 3, dir: -30, gain: 0.8 }],
+  ]),
+  ...pack('bubbles', 'bubbles', [
+    ['bubbles-gold', 'Golden Bubbles', { col: '#ffe9a8', col2: '#e0b95c', mode: 0 }],
+    ['fizz-rapid', 'Rapid Fizz', { col: '#e8f6ff', col2: '#9ac8e8', mode: 2, spd: 2.0 }],
+    ['soap-mini', 'Mini Soap Bubbles', { col: '#ffd7f2', col2: '#a8e6ff', mode: 3, scl: 0.6 }],
+    ['caustics-warm', 'Warm Caustics', { col: '#ffc98a', col2: '#e09a2a', mode: 1 }],
+    ['foam-soft', 'Soft Foam', { col: '#ffffff', col2: '#d8e4ec', mode: 2, gain: 0.7 }],
+    ['champagne-rose', 'Rose Champagne', { col: '#ffd7e6', col2: '#e09ab5', mode: 0, scl: 0.55, den: 0.85 }],
+    ['ocean-deep', 'Deep Ocean Bubbles', { col: '#7ab8e8', col2: '#1f4f8f', mode: 0, scl: 1.6, gain: 0.8 }],
+    ['micro-fizz', 'Micro Fizz', { col: '#dff4ff', col2: '#8ab8d8', mode: 2, scl: 0.5, den: 0.95 }],
+    ['pearl-soap', 'Pearl Soap Bubbles', { col: '#f2e9ff', col2: '#c9a8e8', mode: 3 }],
+    ['lava-lamp-blue', 'Blue Lava Lamp', { col: '#57b6ff', col2: '#2745e0', mode: 4, spd: 0.5 }],
+  ]),
+  ...pack('shockwave', 'shock', [
+    ['square', 'Square Pulse', { col: '#57ffd2', col2: '#12a87e', mode: 6 }],
+    ['square-gold', 'Golden Square Wave', { col: '#ffd23c', col2: '#b06a12', mode: 6 }],
+    ['distort', 'Distortion Wave', { col: '#cfeeff', col2: '#7ab8e8', mode: 5 }],
+    ['distort-soft', 'Soft Distortion', { col: '#ffe9c4', col2: '#ffc98a', mode: 5, gain: 0.7 }],
+    ['ring-thin', 'Thin Rings', { col: '#a8e6ff', col2: '#3f8fd0', mode: 2, scl: 0.7 }],
+    ['impact-red', 'Red Impact', { col: '#ff8a7a', col2: '#e01f1f', mode: 1 }],
+    ['pulse-mega', 'Mega Pulse', { col: '#ffd76a', col2: '#e09a2a', mode: 0, scl: 1.8, gain: 1.3 }],
+    ['sonar-green', 'Green Sonar', { col: '#5cff9a', col2: '#0f8f4d', mode: 2 }],
+    ['heartbeat-soft', 'Soft Heartbeat', { col: '#ff9ab0', col2: '#c22a4d', mode: 3, gain: 0.7 }],
+    ['quake-mega', 'Mega Quake', { col: '#ff9440', col2: '#8f3c08', mode: 3, scl: 1.5, gain: 1.3 }],
+  ]),
+
 ];
 
 // Deterministic per-variant seeds, so no two variants share a pattern.
@@ -351,12 +549,34 @@ export const VFX_EFFECT_CATEGORIES = VFX_CATEGORIES.map((c) => ({ id: `vfx-${c.i
 const pct = (key, label, def, extra = {}) => ({ key, label, min: 0, max: 100, step: 1, unit: '%', def, ...extra });
 const color = (key, label, def) => ({ key, label, type: 'color', def });
 
-/** Editable parameters of every VFX item: intensity, speed, tint, size. */
+/**
+ * Default Position Y for a variant: the family's baked anchor, so a fresh
+ * VFX sits exactly where it always did. Most families anchor at their
+ * baked cy (or the middle); flames anchor on the frame's bottom edge,
+ * liquid splashes and confetti cannons just above it, and a lightning
+ * ground strike's flash sits on the ground line.
+ */
+const posYDef = (v) => {
+  if (v.fam === 'flame') return 0;
+  if (v.fam === 'liquid' && (v.mode ?? 0) === 3) return 4;
+  if (v.fam === 'confetti' && (v.mode ?? 0) === 1) return 3;
+  if (v.fam === 'bolt' && (v.mode ?? 0) === 6) return 2;
+  return Math.round((v.cy ?? 0.5) * 100);
+};
+
+/**
+ * Editable parameters of every VFX item: intensity, speed, tint, size and
+ * the effect's position on the frame (Position X / Y, in percent; the
+ * defaults are the variant's baked center, so nothing moves until the
+ * user drags a slider).
+ */
 export const VFX_PARAMS = Object.fromEntries(VFX.map((v) => [v.id, [
   pct('strength', 'Strength', 70, { zeroOff: true }),
   pct('speed', 'Speed', 50),
   color('color', 'Color', v.col),
   pct('size', 'Size', v.size ?? 50),
+  pct('posx', 'Position X', Math.round((v.cx ?? 0.5) * 100)),
+  pct('posy', 'Position Y', posYDef(v)),
 ]]));
 
 const CAT_LABEL = Object.fromEntries(VFX_CATEGORIES.map((c) => [c.id, c.label.toLowerCase()]));
