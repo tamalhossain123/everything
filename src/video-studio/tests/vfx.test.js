@@ -1,0 +1,183 @@
+// The VFX pack: catalog shape, shader/param sync, search, application and
+// the VFX tab (between Effects and Filters, hidden from the Effects tab).
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { VFX, VFX_CATEGORIES, VFX_PARAMS, isVfxEffect, matchesVfx } from '../src/model/vfx.js';
+import { EFFECTS, EFFECT_CATEGORIES } from '../src/model/catalog.js';
+import { effectDefaults, normalizeEffectParams, effectUniforms } from '../src/model/effect-params.js';
+import { addClipEffect, isKnownEffect } from '../src/model/clip-effects.js';
+import { effectShader, EFFECT_SHADERS } from '../src/engine/shaders.js';
+import { EditorStore } from '../src/model/store.js';
+import { createActions } from '../src/ui/actions.js';
+import { ASSET_TABS } from '../src/ui/panels/index.js';
+import { vfxTab } from '../src/ui/panels/vfx.js';
+import { effectsTab } from '../src/ui/panels/effects.js';
+import { setPref } from '../src/ui/prefs.js';
+import { fixture, clip, onMain } from './helpers.js';
+
+const ids = (list) => list.map((x) => x.id);
+const dupes = (list) => list.filter((x, i) => list.indexOf(x) !== i);
+
+describe('vfx catalog', () => {
+  it('lands in the 200-300 range Tamal asked for, with unique vfx- ids', () => {
+    expect(VFX.length).toBeGreaterThanOrEqual(200);
+    expect(VFX.length).toBeLessThanOrEqual(300);
+    expect(dupes(ids(VFX))).toEqual([]);
+    for (const v of VFX) expect(v.id.startsWith('vfx-'), v.id).toBe(true);
+    for (const v of VFX) expect(v.label.trim().length, v.id).toBeGreaterThan(0);
+  });
+
+  it('groups every item into a known category and leaves no category small', () => {
+    const known = new Set(ids(VFX_CATEGORIES));
+    for (const v of VFX) expect(known.has(v.cat), `${v.id} in ${v.cat}`).toBe(true);
+    for (const c of VFX_CATEGORIES) {
+      const n = VFX.filter((v) => v.cat === c.id).length;
+      expect(n, `category ${c.id}`).toBeGreaterThanOrEqual(10);
+    }
+  });
+
+  it('gives every variant its own shader body (no renamed duplicates)', () => {
+    const bodies = VFX.map((v) => EFFECT_SHADERS[v.id]);
+    for (const b of bodies) expect(b).toBeTruthy();
+    expect(new Set(bodies).size).toBe(VFX.length);
+    // Within a family the variants differ too, not only across families.
+    for (const fam of [...new Set(VFX.map((v) => v.fam))]) {
+      const inFam = VFX.filter((v) => v.fam === fam).map((v) => EFFECT_SHADERS[v.id]);
+      expect(new Set(inFam).size, fam).toBe(inFam.length);
+    }
+  });
+
+  it('is in sync with the effect catalog, params and shader registry', () => {
+    for (const v of VFX) {
+      const e = EFFECTS.find((x) => x.id === v.id);
+      expect(e, v.id).toBeTruthy();
+      expect(e.cat).toBe(`vfx-${v.cat}`);
+      expect(EFFECT_CATEGORIES.some((c) => c.id === e.cat), e.cat).toBe(true);
+      expect(VFX_PARAMS[v.id], v.id).toBeTruthy();
+      expect(effectShader(v.id), v.id).toBeTruthy();
+      expect(isKnownEffect(v.id), v.id).toBe(true);
+      expect(isVfxEffect(v.id), v.id).toBe(true);
+    }
+    expect(isVfxEffect('blur')).toBe(false);
+    expect(Object.keys(VFX_PARAMS).sort()).toEqual(ids(VFX).sort());
+  });
+
+  it('keeps strength, speed, color and size editable with sane defaults', () => {
+    for (const v of VFX) {
+      const d = effectDefaults(v.id);
+      expect(Object.keys(d).sort(), v.id).toEqual(['color', 'size', 'speed', 'strength']);
+      expect(d.color).toBe(v.col);
+      const u = Object.fromEntries(effectUniforms(v.id, d));
+      expect(u.u_color).toHaveLength(3);
+      expect(u.u_strength).toBeCloseTo(d.strength / 100);
+      const clamped = normalizeEffectParams(v.id, { strength: 500, size: -4, color: 'red' });
+      expect(clamped.strength).toBe(100);
+      expect(clamped.size).toBe(0);
+      expect(clamped.color).toBe(v.col);
+    }
+  });
+});
+
+describe('vfx search', () => {
+  it('finds a whole family by its everyday word', () => {
+    for (const [word, cat] of [['fire', 'fire'], ['liquid', 'liquid'], ['lightning', 'lightning'], ['confetti', 'celebration'], ['smoke', 'smoke']]) {
+      const hits = VFX.filter((v) => matchesVfx(v, word));
+      expect(hits.length, word).toBeGreaterThanOrEqual(15);
+      expect(hits.some((v) => v.cat === cat), word).toBe(true);
+    }
+  });
+
+  it('narrows with several words and misses unrelated looks', () => {
+    const splash = VFX.filter((v) => matchesVfx(v, 'liquid splash'));
+    expect(splash.length).toBeGreaterThan(0);
+    expect(splash.every((v) => v.cat === 'liquid')).toBe(true);
+    expect(matchesVfx(VFX.find((v) => v.id === 'vfx-fire-classic'), 'lightning')).toBe(false);
+    expect(matchesVfx(VFX.find((v) => v.id === 'vfx-liquid-water'), '')).toBe(true);
+  });
+});
+
+describe('vfx application', () => {
+  it('adds to a clip stack like any effect, with editable params stored', () => {
+    const c = clip('video', 0, 5);
+    expect(addClipEffect(c, 'vfx-fire-classic')).toBe(0);
+    expect(c.effects).toHaveLength(1);
+    expect(c.effects[0].id).toBe('vfx-fire-classic');
+    expect(c.effects[0].params.strength).toBe(70);
+  });
+
+  it('adds as an effect layer through the editor actions', () => {
+    const p = fixture();
+    onMain(p, clip('video', 0, 5));
+    const store = new EditorStore(p);
+    const ctx = { store };
+    ctx.actions = createActions(ctx);
+    const added = ctx.actions.addEffect('vfx-explosion-classic');
+    expect(added).toBeTruthy();
+    const fxClip = p.tracks.flatMap((t) => t.clips).find((c) => c.type === 'effect');
+    expect(fxClip.effect).toBe('vfx-explosion-classic');
+    expect(fxClip.name).toBe('Big Explosion');
+  });
+});
+
+describe('vfx tab', () => {
+  let tab;
+  let store;
+
+  beforeEach(() => {
+    setPref('assetCats', {});
+    const p = fixture();
+    onMain(p, clip('video', 0, 5));
+    store = new EditorStore(p);
+    const ctx = { store };
+    ctx.actions = createActions(ctx);
+    tab = vfxTab(ctx);
+    document.body.append(tab.el);
+  });
+
+  afterEach(() => {
+    tab.dispose();
+    tab.el.remove();
+  });
+
+  const tiles = () => [...tab.el.querySelectorAll('.tile')];
+  const tileFor = (label) => tab.el.querySelector(`.tile[aria-label="${label}"]`);
+
+  it('sits between the Effects and Filters tabs', () => {
+    const order = ids(ASSET_TABS);
+    expect(order.indexOf('vfx')).toBe(order.indexOf('effects') + 1);
+    expect(order.indexOf('vfx')).toBe(order.indexOf('filters') - 1);
+    expect(ASSET_TABS.find((t) => t.id === 'vfx').label).toBe('VFX');
+  });
+
+  it('lists the whole pack under All and one family under its category', () => {
+    expect(tiles()).toHaveLength(VFX.length);
+    tab.el.querySelector('.asset-cat[data-cat="fire"]').click();
+    expect(tiles()).toHaveLength(VFX.filter((v) => v.cat === 'fire').length);
+    expect(tileFor('Add Classic Flames VFX')).toBeTruthy();
+  });
+
+  it('searches across the pack from the search box', () => {
+    const input = tab.el.querySelector('.asset-search');
+    input.value = 'liquid';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const hits = tiles();
+    expect(hits.length).toBeGreaterThanOrEqual(15);
+    expect(tileFor('Add Water Blobs VFX')).toBeTruthy();
+    expect(tileFor('Add Classic Flames VFX')).toBe(null);
+  });
+
+  it('applies a clicked overlay as an effect layer', () => {
+    tileFor('Add Big Explosion VFX').click();
+    const fxClip = store.project.tracks.flatMap((t) => t.clips).find((c) => c.type === 'effect');
+    expect(fxClip?.effect).toBe('vfx-explosion-classic');
+  });
+
+  it('stays out of the Effects tab', () => {
+    const fx = effectsTab({ store, actions: createActions({ store }) });
+    document.body.append(fx.el);
+    expect(fx.el.querySelector('.tile[aria-label="Add Classic Flames effect"]')).toBe(null);
+    expect(fx.el.querySelector('.asset-cat[data-cat="vfx-fire"]')).toBe(null);
+    expect(fx.el.querySelector('.tile[aria-label="Add Soft blur effect"]')).toBeTruthy();
+    fx.dispose();
+    fx.el.remove();
+  });
+});
